@@ -1,7 +1,9 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { ExternalLink, ShieldCheck } from 'lucide-react';
+import { ExternalLink, ShieldCheck, ShieldQuestion } from 'lucide-react';
+import { useDataMode } from '@/components/providers/ModeProvider';
+import { formatKDateTime } from '@/lib/dateTime';
 import type { KoreanSupport, StoreId, StorePrice } from '@/lib/types';
 import { STORES, storeUrl } from '@/lib/stores';
 import { krw } from '@/lib/format';
@@ -21,13 +23,17 @@ export function StoreComparison({
   title,
   steamAppId,
   korean,
+  unavailable = [],
 }: {
   prices: StorePrice[];
   otherEditions: StorePrice[];
   title: string;
   steamAppId?: number;
   korean: KoreanSupport;
+  unavailable?: { store: StoreId; reason: string }[];
 }) {
+  const { mode } = useDataMode();
+  const live = mode === 'live';
   const [sort, setSort] = useState<Sort>('price');
   const [showResellers, setShowResellers] = useState(true);
   const sorted = useMemo(() => {
@@ -50,7 +56,7 @@ export function StoreComparison({
             <th>판매처</th>
             <th className="text-right">정상가</th>
             <th className="text-right">현재가</th>
-            <th className="text-right">판매처 역대 최저가</th>
+            <th className="text-right">{live ? '판매처 수집 기간 최저가' : '판매처 역대 최저가'}</th>
             <th>할인 종료일</th>
             <th>실행 플랫폼</th>
             <th>지역 제한</th>
@@ -83,16 +89,25 @@ export function StoreComparison({
                     <DiscountBadge pct={p.discount} />
                     <b className={cn(p.discount > 0 && 'text-success')}>{krw(p.price)}</b>
                   </div>
-                  {s.currencyNote && <p className="text-[10px] text-subtle">{s.currencyNote.split(' — ')[0]}</p>}
+                  {p.priceType === 'converted' ? (
+                    <p className="text-[10px] text-warning">해외 가격 단순 환산</p>
+                  ) : live ? (
+                    <p className="text-[10px] text-success">한국 실제 판매가</p>
+                  ) : (
+                    s.currencyNote && <p className="text-[10px] text-subtle">{s.currencyNote.split(' — ')[0]}</p>
+                  )}
+                  {p.fetchedAt && <p className="text-[10px] text-subtle">수집 {formatKDateTime(p.fetchedAt)}</p>}
                 </td>
                 <td className="num text-right text-muted">{krw(p.storeAtl)}</td>
-                <td className="num whitespace-nowrap text-xs">{p.saleEndsAt ? formatKDate(p.saleEndsAt, { year: false }) : <span className="text-subtle">-</span>}</td>
+                <td className="num whitespace-nowrap text-xs">
+                  {p.saleEndsAt ? formatKDate(p.saleEndsAt, { year: false }) : p.saleEndUnknown ? <span className="text-subtle">판매처 미제공</span> : <span className="text-subtle">-</span>}
+                </td>
                 <td className="text-xs">{p.drm}</td>
                 <td className="text-xs">{p.regionLock}</td>
                 <td className="max-w-[220px] text-[11px] text-muted">{s.refundPolicy}</td>
                 <td>
                   <a
-                    href={storeUrl(p.store, title, steamAppId)}
+                    href={p.url ?? storeUrl(p.store, title, steamAppId)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="focus-ring inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-border px-2 py-1 text-xs hover:bg-elevated"
@@ -131,6 +146,9 @@ export function StoreComparison({
         </p>
         {table(official, '공식 플랫폼 판매 가격')}
       </div>
+      {official.length === 0 && (
+        <p className="rounded-lg border border-dashed border-border px-3 py-4 text-center text-sm text-muted">가격 확인 불가 — 확보된 판매처 가격이 없습니다.</p>
+      )}
       {showResellers && resellers.length > 0 && (
         <div>
           <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold">
@@ -139,10 +157,29 @@ export function StoreComparison({
           {table(resellers, '공인 키 판매처 가격')}
         </div>
       )}
+      {unavailable.length > 0 && (
+        <div>
+          <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold">
+            <ShieldQuestion size={15} className="text-muted" /> 데이터 미확보 판매처 <span className="text-xs font-normal text-muted">(가격을 추정하거나 지어내지 않습니다)</span>
+          </p>
+          <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            {unavailable.map((u) => (
+              <li key={u.store} className="flex items-center justify-between gap-2 rounded-lg border border-dashed border-border px-3 py-2 text-xs">
+                <span className="flex items-center gap-1.5 font-medium">
+                  <span className="h-2 w-2 rounded-full" style={{ background: STORES[u.store].color }} />
+                  {STORES[u.store].name}
+                </span>
+                <span className="text-right text-muted">가격 확인 불가 · {u.reason}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-[11px] text-subtle">이 판매처들의 판매 여부·가격은 확인하지 못했습니다. 이용 허가·제휴가 완료되면 같은 표에 추가됩니다.</p>
+        </div>
+      )}
       <div className="grid gap-3 text-xs text-muted md:grid-cols-3">
         <p className="rounded-lg border border-border p-3">
           <b className="text-fg">동일 상품 기준 비교</b>
-          <br />위 표는 모두 <b>일반판(Standard)·영구 이용권</b> 기준입니다. 다른 에디션은 아래에 별도로 표시합니다.
+          <br />위 표는 모두 <b>일반판(Standard)·영구 이용권</b> 기준입니다. 다른 에디션·번들은 아래에 별도로 표시합니다.
         </p>
         <p className="rounded-lg border border-border p-3">
           <b className="text-fg">비공식 판매처 제외</b>
@@ -152,7 +189,7 @@ export function StoreComparison({
         <p className="rounded-lg border border-border p-3">
           <b className="text-fg">한국어 지원</b>
           <br />
-          {KOREAN_LABEL[korean]} (데모 데이터 — 구매 전 판매처 정보 확인)
+          {KOREAN_LABEL[korean]} {live ? '(Steam 스토어 표기 기준)' : '(데모 데이터 — 구매 전 판매처 정보 확인)'}
         </p>
       </div>
       {otherEditions.length > 0 && (
@@ -173,7 +210,10 @@ export function StoreComparison({
               <tbody>
                 {otherEditions.map((e) => (
                   <tr key={e.edition}>
-                    <td className="font-medium">{e.editionLabel}</td>
+                    <td className="font-medium">
+                      {e.editionLabel}
+                      {e.contents && e.contents.length > 0 && <span className="block text-[11px] font-normal text-subtle">포함: {e.contents.join(' + ')}</span>}
+                    </td>
                     <td className="text-muted">{STORES[e.store as StoreId].name}</td>
                     <td className="num text-right text-muted">{krw(e.basePrice)}</td>
                     <td className="num text-right">

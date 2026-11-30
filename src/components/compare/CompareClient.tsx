@@ -165,7 +165,7 @@ export function CompareClient({ games, initialId }: { games: GameSummary[]; init
                       <td className="sticky left-0 z-10 bg-card">
                         <button type="button" className="focus-ring flex items-center gap-2 rounded text-left" onClick={() => setSelected(g.id)}>
                           <span className="w-14 shrink-0">
-                            <GameCover title={g.title} titleEn={g.titleEn} hue={g.coverHue} size="sm" />
+                            <GameCover title={g.title} titleEn={g.titleEn} hue={g.coverHue} imageUrl={g.imageUrl} size="sm" />
                           </span>
                           <span className="max-w-[180px] truncate font-medium">{g.title}</span>
                         </button>

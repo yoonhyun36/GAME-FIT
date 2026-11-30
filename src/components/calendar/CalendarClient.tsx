@@ -11,8 +11,9 @@ import { Button } from '@/components/ui/button';
 import { Checkbox, Select } from '@/components/ui/inputs';
 import { ComingSoon } from '@/components/ui/states';
 import { cn } from '@/lib/cn';
+import { useDataMode } from '@/components/providers/ModeProvider';
 
-type Kind = 'platform' | 'publisher' | 'game' | 'anniversary' | 'release' | 'dlc';
+type Kind = 'platform' | 'publisher' | 'detected' | 'game' | 'anniversary' | 'release' | 'dlc';
 
 interface Item {
   id: string;
@@ -31,6 +32,7 @@ interface Item {
 const KIND_LABEL: Record<Kind, string> = {
   platform: '공식 할인 행사',
   publisher: '퍼블리셔 할인 행사',
+  detected: '감지된 실제 할인',
   game: '게임별 예상 할인 시점',
   anniversary: '게임 출시 기념일',
   release: '신작 출시',
@@ -40,6 +42,7 @@ const KIND_LABEL: Record<Kind, string> = {
 const KIND_STYLE: Record<Kind, { solid: string; dashed: string; dot: string }> = {
   platform: { solid: 'bg-info-soft text-info border-info/60', dashed: 'border-dashed border-info text-info', dot: 'bg-info' },
   publisher: { solid: 'bg-warning-soft text-warning border-warning/60', dashed: 'border-dashed border-warning text-warning', dot: 'bg-warning' },
+  detected: { solid: 'bg-success-soft text-success border-success/60', dashed: 'border-dashed border-success text-success', dot: 'bg-success' },
   game: { solid: 'bg-primary-soft text-primary border-primary/60', dashed: 'border-dashed border-primary text-primary', dot: 'bg-primary' },
   anniversary: { solid: 'bg-elevated text-fg border-border', dashed: '', dot: 'bg-fg' },
   release: { solid: 'bg-success-soft text-success border-success/60', dashed: '', dot: 'bg-success' },
@@ -59,7 +62,8 @@ export function CalendarClient({
 }) {
   const { state, hydrated } = useApp();
   const [ym, setYm] = useState<[number, number]>([Number(today.slice(0, 4)), Number(today.slice(5, 7))]);
-  const [kinds, setKinds] = useState<Kind[]>(['platform', 'publisher', 'game', 'anniversary', 'release', 'dlc']);
+  const [kinds, setKinds] = useState<Kind[]>(['platform', 'publisher', 'detected', 'game', 'anniversary', 'release', 'dlc']);
+  const live = useDataMode().mode === 'live';
   const [stores, setStores] = useState<StoreId[]>([]);
   const [wishOnly, setWishOnly] = useState(false);
   const [gameId, setGameId] = useState('');
@@ -82,6 +86,12 @@ export function CalendarClient({
     const focusStores = focusGames ? new Set(focusGames.flatMap((g) => g.stores)) : null;
     const focusPubs = focusGames ? new Set(focusGames.map((g) => g.publisher)) : null;
     for (const e of events) {
+      if (e.kind === 'detected') {
+        const gid = e.seriesId.replace('detected-', '');
+        if (gset && !gset.has(gid)) continue;
+        out.push({ id: e.id, kind: 'detected', label: e.name, start: e.start, end: e.end, predicted: false, status: e.status, stores: e.stores, gameId: gid, href: `/game/${gid}`, note: e.status === 'ongoing' ? '진행 중 (종료일 미제공)' : '종료 시각은 수집 주기 기준 추정' });
+        continue;
+      }
       if (e.kind === 'publisher') {
         if (focusPubs && !focusPubs.has(e.publisher!)) continue;
       } else if (focusStores && !e.stores.some((s) => focusStores.has(s))) continue;
@@ -122,7 +132,7 @@ export function CalendarClient({
     return out.filter((i) => kinds.includes(i.kind) && (stores.length === 0 || i.stores.length === 0 || i.stores.some((s) => stores.includes(s))));
   }, [events, games, releases, focusGames, kinds, stores, y, m]);
 
-  const ORDER: Record<Kind, number> = { platform: 0, publisher: 1, release: 2, dlc: 3, anniversary: 4, game: 5 };
+  const ORDER: Record<Kind, number> = { platform: 0, publisher: 1, detected: 2, release: 3, dlc: 4, anniversary: 5, game: 6 };
   const inRange = (i: Item, d: number) => toDay(i.start) <= d && toDay(i.end) >= d;
   const monthItems = items.filter((i) => toDay(i.end) >= first && toDay(i.start) <= last).sort((a, b) => a.start.localeCompare(b.start) || ORDER[a.kind] - ORDER[b.kind]);
   const days: number[] = [];
@@ -183,7 +193,7 @@ export function CalendarClient({
           <p className="font-semibold text-fg">범례</p>
           <p className="flex items-center gap-2"><span className="h-3 w-6 rounded border border-info/60 bg-info-soft" /> 확정·진행 중인 일정 (실선)</p>
           <p className="flex items-center gap-2"><span className="h-3 w-6 rounded border border-dashed border-primary" /> 예측 일정 (점선)</p>
-          <p>데모 모드의 확정 일정도 가상 시나리오입니다.</p>
+          <p>{live ? '공식 일정은 운영자가 공지 URL과 함께 등록한 것만 표시합니다. \'감지된 실제 할인\'은 수집기가 확인한 할인입니다.' : '데모 모드의 확정 일정도 가상 시나리오입니다.'}</p>
         </div>
       </aside>
 

@@ -110,7 +110,7 @@ export function ExploreClient({ games, initial }: { games: GameSummary[]; initia
       <Field label={`최소 할인율: ${f.discountMin}%`}>
         <input type="range" min={0} max={90} step={5} value={f.discountMin} onChange={(e) => set('discountMin', Number(e.target.value))} className="w-full" aria-label="최소 할인율" />
       </Field>
-      <Field label={`최소 이용자 평가: ${f.ratingMin}% (데모)`}>
+      <Field label={`최소 이용자 평가: ${f.ratingMin}%`} hint="평가 정보가 없는 게임은 이 조건을 켜면 제외됩니다">
         <input type="range" min={0} max={95} step={5} value={f.ratingMin} onChange={(e) => set('ratingMin', Number(e.target.value))} className="w-full" aria-label="최소 이용자 평가" />
       </Field>
       <Field label="한국어 지원">
@@ -134,6 +134,7 @@ export function ExploreClient({ games, initial }: { games: GameSummary[]; initia
           <option value="buy_now">지금 구매 추천</option>
           <option value="either">구매·대기 모두 합리적</option>
           <option value="wait">할인 대기 추천</option>
+          <option value="insufficient">예측 보류 (데이터 부족)</option>
         </Select>
       </Field>
       <Button variant="secondary" className="w-full" onClick={() => setF({ ...DEFAULT_FILTERS, sort: f.sort })}>

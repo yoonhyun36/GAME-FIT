@@ -16,6 +16,8 @@ export interface OptimizerGame {
   currentPrice: number;
   priority: number; // 1~5
   horizons: HorizonPrediction[];
+  /** false 면 가격 이력 부족 → 대기 이점을 추정하지 않고 현재가 기준으로 계획 */
+  predictionAvailable?: boolean;
 }
 
 export interface OptimizerInput {
@@ -60,7 +62,8 @@ export function optimizePlan(input: OptimizerInput): PlanResult {
   const decided = games.map((g) => {
     const h = horizonFor(g.horizons, horizonDays);
     const savingsPct = g.currentPrice > 0 ? h.expectedSavings / g.currentPrice : 0;
-    const wait = h.days > 0 && h.probCheaper >= 0.5 && savingsPct >= 0.08;
+    const noPred = g.predictionAvailable === false;
+    const wait = !noPred && h.days > 0 && h.probCheaper >= 0.5 && savingsPct >= 0.08;
     const plannedPrice = wait ? h.expectedMin : g.currentPrice;
     const date = wait ? h.bestWindow?.start ?? addDays(today, Math.round(h.days / 2)) : today;
     const item: PlanItem = {
@@ -75,7 +78,9 @@ export function optimizePlan(input: OptimizerInput): PlanResult {
       window: wait ? h.bestWindow : undefined,
       probCheaper: h.probCheaper,
       savings: g.currentPrice - plannedPrice,
-      reason: wait
+      reason: noPred
+        ? '가격 이력이 부족해 할인 대기 효과를 추정하지 않음 (현재가 기준)'
+        : wait
         ? `${horizonDays}일 내 현재가보다 저렴해질 확률 ${Math.round(h.probCheaper * 100)}% · 평균 ${Math.round(savingsPct * 100)}% 절약 예상`
         : h.probCheaper < 0.5
           ? '추가 할인 가능성이 낮아 지금 구매가 유리할 것으로 예상'

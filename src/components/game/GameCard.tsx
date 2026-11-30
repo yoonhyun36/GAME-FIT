@@ -8,6 +8,7 @@ import { GameCover } from './GameCover';
 import { DiscountBadge, PriceBlock } from './Price';
 import { RecBadge } from './RecBadge';
 import { WishlistButton } from './WishlistButton';
+import { atlLabel } from '@/lib/labels';
 
 /** 예측값 표시 규칙: ✦(Sparkles) 아이콘 + primary 색상 = 예측(시뮬레이션) 값 */
 export function PredLabel({ children }: { children: React.ReactNode }) {
@@ -58,12 +59,12 @@ export function BuyCard({ g }: { g: GameSummary }) {
       <PriceBlock price={g.currentPrice} base={g.basePrice} discount={g.currentDiscount} />
       <div className="space-y-1 border-t border-border pt-2">
         <Row label="정상 가격" value={krw(g.basePrice)} />
-        <Row label="역대 최저가" value={krw(g.atlPrice)} />
+        <Row label={atlLabel(g.dataMode)} value={krw(g.atlPrice)} />
         <Row label={<PredLabel>30일 예상 최저가</PredLabel>} value={krw(h.expectedMin)} className="text-primary" />
       </div>
       <div className="mt-auto flex items-center justify-between gap-2 pt-1">
         <RecBadge status={g.recommendation.status} />
-        {g.isAtl && <span className="text-[11px] font-medium text-success">역대 최저가</span>}
+        {g.isAtl && g.dataMode === 'demo' && <span className="text-[11px] font-medium text-success">역대 최저가</span>}
       </div>
     </CardShell>
   );
@@ -117,13 +118,13 @@ export function AtlCard({ g }: { g: GameSummary }) {
       g={g}
       badge={
         <span className="inline-flex items-center gap-1 rounded bg-success px-1.5 py-0.5 text-[11px] font-bold text-white">
-          <Trophy size={11} /> 역대 최저가
+          <Trophy size={11} /> {g.dataMode === 'live' ? '수집 기간 최저가' : '역대 최저가'}
         </span>
       }
     >
       <PriceBlock price={g.currentPrice} base={g.basePrice} discount={g.currentDiscount} size="sm" />
       <p className="text-[11px] text-muted">
-        {g.currentPrice < g.atlPrice ? '역대 최저가 갱신' : '기존 역대 최저가와 동일'} · 추적 시작 {g.trackingSince.slice(0, 4)}년
+        {g.currentPrice < g.atlPrice ? '최저가 갱신' : '기존 최저가와 동일'} · {g.dataMode === 'live' ? `수집 시작 ${g.trackingSince}` : `추적 시작 ${g.trackingSince.slice(0, 4)}년`}
       </p>
       <div className="mt-auto">
         <RecBadge status={g.recommendation.status} />
@@ -137,7 +138,7 @@ export function GameRowMini({ g, right }: { g: GameSummary; right?: React.ReactN
   return (
     <Link href={`/game/${g.id}`} className="focus-ring flex items-center gap-3 rounded-lg p-2 hover:bg-elevated">
       <div className="w-20 shrink-0">
-        <GameCover title={g.title} titleEn={g.titleEn} hue={g.coverHue} size="sm" />
+        <GameCover title={g.title} titleEn={g.titleEn} hue={g.coverHue} imageUrl={g.imageUrl} size="sm" />
       </div>
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium">{g.title}</p>

@@ -65,7 +65,7 @@ function PlanTab({ games, today }: { games: GameSummary[]; today: string }) {
     const list = selected.map((id) => {
       const g = byId.get(id)!;
       const pv = preferredView(g, opt.stores);
-      return { id, title: g.title, currentPrice: pv.price, priority: opt.priorities[id] ?? 3, horizons: pv.horizons };
+      return { id, title: g.title, currentPrice: pv.price, priority: opt.priorities[id] ?? 3, horizons: pv.horizons, predictionAvailable: g.predictionAvailable };
     });
     return optimizePlan({ games: list, budget: opt.budget, horizonDays: opt.horizon, conservative: opt.conservative, today });
   }, [selected, byId, opt, today]);
@@ -225,10 +225,10 @@ function PlanTab({ games, today }: { games: GameSummary[]; today: string }) {
             </div>
 
             <div className="grid gap-4 xl:grid-cols-2">
-              <PlanList title="지금 구매할 게임" icon={<ShoppingCart size={16} className="text-success" />} items={now} empty="지금 사는 것이 유리한 게임이 없습니다." />
-              <PlanList title="추가 할인을 기다릴 게임" icon={<CalendarClock size={16} className="text-warning" />} items={wait} empty="기다릴 만한 게임이 없습니다." />
+              <PlanList byId={byId} title="지금 구매할 게임" icon={<ShoppingCart size={16} className="text-success" />} items={now} empty="지금 사는 것이 유리한 게임이 없습니다." />
+              <PlanList byId={byId} title="추가 할인을 기다릴 게임" icon={<CalendarClock size={16} className="text-warning" />} items={wait} empty="기다릴 만한 게임이 없거나, 가격 이력이 부족해 대기 효과를 추정하지 않았습니다." />
             </div>
-            {skip.length > 0 && <PlanList title="예산 초과로 보류" icon={<PauseCircle size={16} className="text-subtle" />} items={skip} empty="" muted />}
+            {skip.length > 0 && <PlanList byId={byId} title="예산 초과로 보류" icon={<PauseCircle size={16} className="text-subtle" />} items={skip} empty="" muted />}
 
             <div className="card p-5">
               <p className="font-semibold">월별 구매 계획</p>
@@ -275,7 +275,7 @@ function PlanTab({ games, today }: { games: GameSummary[]; today: string }) {
   );
 }
 
-function PlanList({ title, icon, items, empty, muted }: { title: string; icon: React.ReactNode; items: PlanItem[]; empty: string; muted?: boolean }) {
+function PlanList({ title, icon, items, empty, muted, byId }: { title: string; icon: React.ReactNode; items: PlanItem[]; empty: string; muted?: boolean; byId: Map<string, GameSummary> }) {
   return (
     <div className={cn('card p-4', muted && 'opacity-80')}>
       <p className="mb-3 flex items-center gap-2 font-semibold">
@@ -307,7 +307,7 @@ function PlanList({ title, icon, items, empty, muted }: { title: string; icon: R
               <p className="mt-1 text-xs text-muted">
                 {i.action === 'wait' && i.window ? `예상 구매 시점 ${formatRange(i.window.start, i.window.end)} (${i.window.label}) · ` : i.action === 'buy_now' ? '예상 구매 시점: 지금 · ' : ''}
                 {i.reason}
-                {i.action !== 'skip' && ` · 하락 확률 ${prob(i.probCheaper)}`}
+                {i.action !== 'skip' && byId.get(i.id)?.predictionAvailable && ` · 하락 확률 ${prob(i.probCheaper)}`}
               </p>
             </li>
           ))}

@@ -1,21 +1,26 @@
 import 'server-only';
 
 /**
- * 서버 전용 설정. API 키는 이 파일을 통해서만 읽으며 클라이언트 번들에 포함되지 않는다.
+ * 서버 전용 설정. API 키는 이 파일·서버 모듈에서만 읽으며 클라이언트 번들에 포함되지 않는다.
+ * 데이터 모드
+ *  - demo: 가상 데이터 (개발·시연 전용)
+ *  - live: Supabase(PostgreSQL)에 수집된 실데이터. DATA_MODE=live 이고 DATABASE_URL 이 있어야 한다.
  */
 export function getServerConfig() {
-  const requested = (process.env.DATA_MODE ?? 'demo').toLowerCase();
-  const itadKey = process.env.ITAD_API_KEY ?? '';
-  const steamKey = process.env.STEAM_API_KEY ?? '';
-  const liveReady = requested === 'live' && itadKey.length > 0;
+  const requested = (process.env.DATA_MODE ?? 'demo').toLowerCase() === 'live' ? 'live' : 'demo';
+  const hasDb = !!process.env.DATABASE_URL;
+  const mode: 'demo' | 'live' = requested === 'live' && hasDb ? 'live' : 'demo';
   return {
-    requestedMode: requested === 'live' ? 'live' : 'demo',
-    // 실시간 연동은 3단계 기능 — 현재 버전에서는 키가 있어도 데모 데이터로 동작하며 상태만 보고한다.
-    mode: 'demo' as const,
-    liveReady,
+    requestedMode: requested,
+    mode,
+    misconfigured: requested === 'live' && !hasDb,
     providers: {
-      itad: { configured: itadKey.length > 0 },
-      steam: { configured: steamKey.length > 0 },
+      database: { configured: hasDb },
+      steam: { configured: !!process.env.STEAM_API_KEY, required: false },
+      itad: { configured: !!process.env.ITAD_API_KEY },
+      ggdeals: { configured: !!process.env.GGDEALS_API_KEY },
+      cron: { configured: !!process.env.CRON_SECRET },
+      admin: { configured: !!process.env.ADMIN_PASSWORD && !!process.env.ADMIN_SESSION_SECRET },
     },
   };
 }

@@ -7,7 +7,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const { id } = await params;
   const date = req.nextUrl.searchParams.get('date');
   if (!isIsoDate(date)) return fail(400, 'date 는 YYYY-MM-DD 형식이어야 합니다');
-  const r = getPriceOn(id, date);
+  const r = await getPriceOn(id, date);
   if (!r) return fail(404, `게임을 찾을 수 없습니다: ${id}`);
   return ok(r);
 }

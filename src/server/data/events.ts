@@ -189,8 +189,8 @@ export interface KnownEvent {
  * - 공지 전 행사: 같은 시리즈의 과거 일정으로부터 재귀적으로 추정한 '예측' 일정
  * useConfirmations=false 이면 공지된 미래 일정도 사용하지 않고 모두 과거 패턴으로 추정한다.
  */
-export function knownEvents(cutoff: DayNum, horizonDays: number, useConfirmations: boolean): KnownEvent[] {
-  const occ = allOccurrences();
+export function knownEvents(cutoff: DayNum, horizonDays: number, useConfirmations: boolean, occurrences: EventOccurrence[] = allOccurrences()): KnownEvent[] {
+  const occ = occurrences;
   const out: KnownEvent[] = [];
   const bySeries = new Map<string, EventOccurrence[]>();
   for (const o of occ) {
@@ -199,7 +199,11 @@ export function knownEvents(cutoff: DayNum, horizonDays: number, useConfirmation
   }
   const limit = cutoff + horizonDays;
   for (const [sid, list] of bySeries) {
-    const series = SERIES_BY_ID.get(sid)!;
+    const first = list[0];
+    // 실데이터 모드의 운영자 등록 행사는 시리즈 정의가 없을 수 있다 → 연 1회 반복 행사로 간주
+    const series: EventSeries = SERIES_BY_ID.get(sid) ?? {
+      id: sid, name: first.name.replace(/\s*\d{4}$/, ''), kind: first.kind, stores: first.stores, leadDays: 0, depthMult: 1, publisher: first.publisher, periodDays: 365,
+    };
     const known: EventOccurrence[] = [];
     for (const o of list) {
       if (o.start <= cutoff) known.push(o);

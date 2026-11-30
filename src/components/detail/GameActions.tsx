@@ -62,7 +62,7 @@ export function VoteWidget({ id, seed }: { id: string; seed: { buyNow: number; w
   const mine = hydrated ? state.votes[id] : undefined;
   const buy = seed.buyNow + (mine === 'buy' ? 1 : 0);
   const wait = seed.wait + (mine === 'wait' ? 1 : 0);
-  const total = buy + wait;
+  const total = Math.max(1, buy + wait);
   const vote = (v: 'buy' | 'wait') =>
     update((s) => {
       const votes = { ...s.votes };
@@ -88,7 +88,7 @@ export function VoteWidget({ id, seed }: { id: string; seed: { buyNow: number; w
         <span>지금 구매 {Math.round((buy / total) * 100)}% ({buy})</span>
         <span>대기 {Math.round((wait / total) * 100)}% ({wait})</span>
       </div>
-      <p className="mt-2 text-[11px] text-subtle">이용자 의견이며 AI 예측과 무관합니다. 기존 투표 수는 데모 데이터입니다. 금전적 보상·베팅 기능은 없습니다.</p>
+      <p className="mt-2 text-[11px] text-subtle">이용자 의견이며 AI 예측과 무관합니다. {seed.buyNow + seed.wait > 0 ? '기존 투표 수는 데모 데이터입니다.' : '내 투표만 이 브라우저에 저장됩니다 (전체 집계는 준비 중).'} 금전적 보상·베팅 기능은 없습니다.</p>
     </div>
   );
 }

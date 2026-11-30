@@ -10,7 +10,6 @@ import type {
 } from '@/lib/types';
 import { fromDay, toDay, type DayNum } from '@/lib/date';
 import { krwPlain, roundPrice } from '@/lib/format';
-import { CATALOG, SEQUELS } from '../data/catalog';
 import { knownEvents, SERIES_BY_ID } from '../data/events';
 import { GROUP_LABEL, MONTH, groupOf, type Dataset, type GameView, type Group, type Obs } from './dataset';
 import { similarGames, type SimilarEntry } from './similarity';
@@ -273,7 +272,7 @@ export function predictCore(ds: Dataset, gameId: string, cfg: ModelConfig, opts:
   };
 
   // 1) 플랫폼·판매처·퍼블리셔 행사
-  const events = knownEvents(cutoff, maxDay, cfg.useConfirmations).filter(
+  const events = knownEvents(cutoff, maxDay, cfg.useConfirmations, ds.world.occurrences).filter(
     (e) =>
       (e.status === 'confirmed' || e.status === 'predicted') &&
       e.start > cutoff &&
@@ -378,8 +377,8 @@ export function predictCore(ds: Dataset, gameId: string, cfg: ModelConfig, opts:
       if (d - 120 > cutoff || d <= cutoff || d - cutoff > maxDay) continue; // 출시 120일 전 공지된 것으로 간주
       groupOpp('dlc', `${dlc.name} 출시 연계 할인 가능성`, 'dlc', d - 3, d + 10, 0);
     }
-    for (const sq of SEQUELS.filter((x) => x.from === t.id)) {
-      const seq = CATALOG.find((g) => g.id === sq.to);
+    for (const sq of ds.world.sequels.filter((x) => x.from === t.id)) {
+      const seq = ds.world.byId.get(sq.to);
       if (!seq) continue;
       const d = toDay(seq.releaseDate);
       if (d - 180 > cutoff || d <= cutoff || d - cutoff > maxDay) continue; // 출시 180일 전 공지된 것으로 간주

@@ -6,6 +6,7 @@ export const REC_LABEL: Record<Recommendation, string> = {
   buy_now: '지금 구매 추천',
   either: '구매·대기 모두 합리적',
   wait: '할인 대기 추천',
+  insufficient: '예측 보류 (데이터 부족)',
 };
 
 export interface RecInput {

@@ -3,7 +3,7 @@ import { fail, ok } from '../../../_util';
 
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const d = getGameDetail(id);
+  const d = await getGameDetail(id);
   if (!d) return fail(404, `게임을 찾을 수 없습니다: ${id}`);
   const s = d.summary;
   return ok({
@@ -19,5 +19,9 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
     min90: s.min90,
     storePrices: d.storePrices,
     otherEditions: d.otherEditions,
+    unavailableStores: d.unavailableStores,
+    historyDays: s.historyDays,
+    dataMode: s.dataMode,
+    priceStatus: s.priceStatus,
   });
 }

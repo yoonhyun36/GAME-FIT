@@ -41,6 +41,7 @@ export function PredictionBoard({ games }: { games: GameSummary[] }) {
             { value: 'buy_now', label: '지금 구매' },
             { value: 'either', label: '모두 합리적' },
             { value: 'wait', label: '할인 대기' },
+            { value: 'insufficient', label: '예측 보류' },
           ]}
         />
         <Select aria-label="정렬" className="ml-auto h-8 w-auto text-xs" value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
@@ -71,13 +72,30 @@ export function PredictionBoard({ games }: { games: GameSummary[] }) {
             </thead>
             <tbody>
               {rows.map(({ g, p }) => {
+                if (!g.predictionAvailable) {
+                  return (
+                    <tr key={g.id}>
+                      <td>
+                        <Link href={`/game/${g.id}`} className="flex items-center gap-2 hover:text-primary">
+                          <span className="w-14 shrink-0">
+                            <GameCover title={g.title} titleEn={g.titleEn} hue={g.coverHue} imageUrl={g.imageUrl} size="sm" />
+                          </span>
+                          <span className="max-w-[200px] truncate font-medium">{g.title}</span>
+                        </Link>
+                      </td>
+                      <td className="num text-right">{krw(g.currentPrice)}</td>
+                      <td colSpan={7} className="text-xs text-muted">예측 보류 — 가격 이력 {g.historyDays}일 (최소 기준 미달). 근거 없는 예측은 표시하지 않습니다.</td>
+                      <td><RecBadge status="insufficient" /></td>
+                    </tr>
+                  );
+                }
                 const status = p.days === 30 ? g.recommendation.status : p.expectedSavings / g.currentPrice >= 0.15 && p.probCheaper >= 0.5 ? 'wait' : g.isAtl || p.probCheaper < 0.4 ? 'buy_now' : 'either';
                 return (
                   <tr key={g.id}>
                     <td>
                       <Link href={`/game/${g.id}`} className="flex items-center gap-2 hover:text-primary">
                         <span className="w-14 shrink-0">
-                          <GameCover title={g.title} titleEn={g.titleEn} hue={g.coverHue} size="sm" />
+                          <GameCover title={g.title} titleEn={g.titleEn} hue={g.coverHue} imageUrl={g.imageUrl} size="sm" />
                         </span>
                         <span className="max-w-[200px] truncate font-medium">{g.title}</span>
                       </Link>

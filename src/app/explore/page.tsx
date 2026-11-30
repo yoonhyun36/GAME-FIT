@@ -16,7 +16,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
         title="게임 탐색"
         description="가격·할인율뿐 아니라 추가 할인 가능성, 예상 절약 금액, 구매 시점 추천으로 게임을 찾아보세요."
       />
-      <ExploreClient games={getSummaries()} initial={filtersFromParams(sp)} />
+      <ExploreClient games={await getSummaries()} initial={filtersFromParams(sp)} />
     </>
   );
 }

@@ -30,7 +30,8 @@ export function analyzeGroup(g: GameSummary, friends: Friend[]) {
   const launchers = new Set(friends.map((f) => f.launcher));
   const mixed = launchers.size > 1;
   const multiplayer = g.multiplayer.coop || g.multiplayer.pvp;
-  const capacityOk = g.multiplayer.maxPlayers >= friends.length;
+  // 최대 인원 정보가 없으면(0) 판정을 보류하고 통과시킨다
+  const capacityOk = g.multiplayer.maxPlayers === 0 || g.multiplayer.maxPlayers >= friends.length;
   const perPerson = need.map((f) => ({ f, price: priceFor(g, f.launcher) }));
   const unavailable = perPerson.filter((x) => x.price === null).map((x) => x.f.name);
   let total = perPerson.reduce((a, x) => a + (x.price ?? 0), 0);
@@ -148,7 +149,7 @@ export function FriendGroup({ games }: { games: GameSummary[] }) {
               <p className="num mt-1 text-2xl font-bold">{krw(a.total).replace('무료', '₩0')}</p>
               <p className="text-xs text-muted">{a.friendPass ? '프렌즈 패스: 1명만 구매해도 함께 플레이' : `${a.need.length}명 구매 필요`}</p>
             </div>
-            <Check ok={a.capacityOk && a.multiplayer} label="멀티플레이 지원" detail={a.multiplayer ? `${g2(target)} · 최대 ${target.multiplayer.maxPlayers}인 (그룹 ${friends.length}인)` : '싱글 플레이 전용'} />
+            <Check ok={a.capacityOk && a.multiplayer} label="멀티플레이 지원" detail={a.multiplayer ? `${g2(target)} · ${target.multiplayer.maxPlayers ? `최대 ${target.multiplayer.maxPlayers}인` : '최대 인원 정보 없음'} (그룹 ${friends.length}인)` : '싱글 플레이 전용'} />
             <Check ok={a.crossplayOk} label="크로스플레이" detail={a.mixed ? (target.multiplayer.crossplay ? '서로 다른 플랫폼끼리 플레이 가능' : '플랫폼이 섞여 있어 함께 플레이 불가') : '모두 같은 플랫폼'} />
           </div>
           <div className="mt-4 overflow-x-auto">
@@ -179,7 +180,7 @@ export function FriendGroup({ games }: { games: GameSummary[] }) {
           </div>
           {a.unavailable.length > 0 && (
             <p className="mt-2 flex items-center gap-1.5 text-xs text-danger">
-              <AlertTriangle size={13} /> {a.unavailable.join(', ')}의 플랫폼에서는 판매하지 않습니다 (데모 데이터).
+              <AlertTriangle size={13} /> {a.unavailable.join(', ')}의 플랫폼 가격은 확인할 수 없습니다 (판매하지 않거나 데이터 미확보).
             </p>
           )}
         </div>

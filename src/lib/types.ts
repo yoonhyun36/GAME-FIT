@@ -30,8 +30,9 @@ export interface StoreInfo {
   searchUrl: (title: string) => string;
 }
 
-export type KoreanSupport = 'full' | 'subtitles' | 'none';
-export type Recommendation = 'buy_now' | 'either' | 'wait';
+export type KoreanSupport = 'full' | 'subtitles' | 'none' | 'unknown';
+export type Recommendation = 'buy_now' | 'either' | 'wait' | 'insufficient';
+export type DataMode = 'demo' | 'live';
 export type ModelId = 'A' | 'B' | 'C' | 'D';
 export type Horizon = 7 | 30 | 60 | 90;
 export const HORIZONS: Horizon[] = [7, 30, 60, 90];
@@ -66,6 +67,11 @@ export interface StorePrice {
   drm: string; // 실행 플랫폼(런처)
   regionLock: string;
   isKeyReseller: boolean;
+  priceType?: 'local' | 'converted';
+  fetchedAt?: string;
+  saleEndUnknown?: boolean;
+  url?: string;
+  contents?: string[];
 }
 
 export interface HorizonPrediction {
@@ -226,12 +232,23 @@ export interface GameSummary extends GameMetaPublic {
   price7dAgo: number;
   stores: StoreId[];
   storePrices: { store: StoreId; price: number; discount: number }[];
-  rating: number; // 긍정 평가 % (데모)
-  reviewCount: number; // (데모)
-  popularity: number; // 0~100 (데모)
-  playtimeMain: number;
-  playtimeComplete: number;
+  rating: number | null; // 긍정 평가 % (확보하지 못하면 null)
+  reviewCount: number | null;
+  popularity: number; // 0~100
+  playtimeMain: number | null;
+  playtimeComplete: number | null;
   trackingSince: string;
+  dataMode: DataMode;
+  /** ok: 가격 확보, unavailable: 한국 스토어 판매 중 아님, missing: 아직 수집되지 않음 */
+  priceStatus: 'ok' | 'unavailable' | 'missing';
+  priceSource: string;
+  priceUpdatedAt?: string;
+  priceStale?: boolean;
+  historyDays: number;
+  predictionAvailable: boolean;
+  description?: string;
+  currentPlayers?: number | null;
+  recommendationsTotal?: number | null;
   horizons: HorizonPrediction[];
   recommendation: RecommendationView; // 30일 기준
   confidence: ConfidenceView;
@@ -249,7 +266,7 @@ export interface SaleEventView {
   id: string;
   seriesId: string;
   name: string;
-  kind: 'platform' | 'publisher' | 'reseller';
+  kind: 'platform' | 'publisher' | 'reseller' | 'detected';
   stores: StoreId[];
   publisher?: string;
   start: string;
@@ -276,8 +293,8 @@ export interface ContentItem {
 export interface SubscriptionInfo {
   id: string;
   name: string;
-  monthlyPrice: number;
-  includes: boolean;
+  monthlyPrice: number | null;
+  includes: boolean | null;
   note: string;
 }
 
@@ -287,12 +304,24 @@ export interface GameDetail {
   otherEditions: StorePrice[];
   history: PricePoint[]; // 일별 최저가 (전체 추적 기간)
   saleWindows: { start: string; end: string; discount: number; label?: string }[];
-  prediction: PredictionResult;
-  similar: SimilarAnalysis;
-  editions: { contents: ContentItem[]; products: EditionProduct[] };
+  prediction: PredictionResult | null;
+  similar: SimilarAnalysis | null;
+  editions: { contents: ContentItem[]; products: EditionProduct[]; note?: string };
   subscriptions: SubscriptionInfo[];
   dlcs: { name: string; releaseDate: string }[];
-  stats: { estimatedOwners: number; peakPlayers: number; contentVolume: string };
+  stats: { estimatedOwners: number | null; peakPlayers: number | null; contentVolume: string | null };
+  /** 데이터를 확보하지 못한 판매처와 사유 */
+  unavailableStores: { store: StoreId; reason: string }[];
+  live?: {
+    reviewDesc: string | null;
+    recommendations: number | null;
+    metacritic: number | null;
+    categories: string[];
+    metadataUpdatedAt: string | null;
+    priceFetchedAt: string | null;
+    baseChanges: { date: string; from: number; to: number }[];
+    minHistoryDays: number;
+  };
 }
 
 export interface BacktestMetrics {
@@ -308,9 +337,18 @@ export interface BacktestMetrics {
   calibration: { bin: string; predicted: number; observed: number; count: number }[];
   shortHistoryMae: number | null;
   longHistoryMae: number | null;
+  /** 추천을 따랐을 때 지금 구매 대비 평균 절약액·비율 (음수 = 손해) */
+  strategySavings: number | null;
+  strategySavingsPct: number | null;
+  waitShare: number | null;
+  waitSuccessRate: number | null;
 }
 
 export interface BacktestReport {
+  status: 'ok' | 'insufficient';
+  dataMode: DataMode;
+  rowsAvailable: number;
+  minRowsRequired: number;
   generatedFor: string;
   horizon: number;
   selectionPeriod: { from: string; to: string; cutoffs: number };
@@ -319,6 +357,6 @@ export interface BacktestReport {
   test: BacktestMetrics[];
   selectedModel: ModelId;
   selectionReason: string;
-  isSyntheticData: true;
+  isSyntheticData: boolean;
   leakageChecks: string[];
 }

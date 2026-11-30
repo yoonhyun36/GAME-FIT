@@ -1,7 +1,9 @@
 import type { BacktestMetrics, BacktestReport, ModelId } from '@/lib/types';
 import { fromDay, type DayNum } from '@/lib/date';
-import { buildDataset, getAllSeries, type GameView } from './dataset';
+import { recommend } from '@/lib/recommend';
+import { buildDataset, type GameView } from './dataset';
 import { MODEL_CONFIGS, firstLikelyDropDay, predictCore, summarizeHorizon } from './model';
+import type { World } from '../world/types';
 
 /**
  * 시간 순서 백테스트 (walk-forward)
@@ -26,6 +28,23 @@ interface Row {
   actualDrop: boolean;
   predDay: number | null;
   actualDay: number | null;
+  /** 추천을 따랐을 때 지불 가격 */
+  strategyPrice: number;
+  waited: boolean;
+}
+
+/** 대기 추천이면 '예상 최저가 이하로 떨어진 첫날' 또는 기간 마지막 날 구매, 아니면 즉시 구매 */
+function strategyPrice(v: GameView, today: DayNum, h: number, wait: boolean, target: number): number {
+  if (!wait) return v.currentPrice;
+  const s = v.series;
+  let last = v.currentPrice;
+  for (let d = 1; d <= h; d++) {
+    const day = v.cutoff + d;
+    if (day > today) break;
+    last = s.bestPrice[day - s.trackStart];
+    if (last <= target) return last;
+  }
+  return last;
 }
 
 const HORIZON = 30;
@@ -77,6 +96,7 @@ function metrics(rows: Row[], model: Row['model'], label: string): BacktestMetri
     b.o += x.actualDrop ? 1 : 0;
     b.c++;
   }
+  const waits = r.filter((x) => x.waited);
   const short = r.filter((x) => x.short);
   const long = r.filter((x) => !x.short);
   const segMae = (s: Row[]) => (s.length ? s.reduce((a, x) => a + Math.abs(x.predMin - x.actualMin), 0) / s.length : null);
@@ -93,6 +113,10 @@ function metrics(rows: Row[], model: Row['model'], label: string): BacktestMetri
     calibration: bins.map((b) => ({ bin: `${Math.round(b.lo * 100)}–${Math.round(b.hi * 100)}%`, predicted: b.c ? b.p / b.c : 0, observed: b.c ? b.o / b.c : 0, count: b.c })),
     shortHistoryMae: segMae(short),
     longHistoryMae: segMae(long),
+    strategySavings: r.length ? r.reduce((a, x) => a + (x.current - x.strategyPrice), 0) / r.length : null,
+    strategySavingsPct: r.length ? (r.reduce((a, x) => a + (x.current - x.strategyPrice) / Math.max(1, x.current), 0) / r.length) * 100 : null,
+    waitShare: r.length ? waits.length / r.length : null,
+    waitSuccessRate: waits.length ? waits.filter((x) => x.strategyPrice < x.current).length / waits.length : null,
   };
 }
 
@@ -105,58 +129,79 @@ const LABELS: Record<Row['model'], string> = {
   seasonal: '기준선 · 작년 동기 패턴 반복',
 };
 
-export function runBacktest(today: DayNum): BacktestReport {
-  getAllSeries(today); // 전체 이력 1회 생성 (정답 계산용)
+const MIN_ROWS = 60;
+
+export function runBacktest(world: World): BacktestReport {
+  const today = world.today;
+  const minHistory = world.mode === 'live' ? world.live?.minHistoryDays ?? 90 : 14;
   const last = today - HORIZON;
   const first = today - 730;
-  const split = today - 365;
   const rows: Row[] = [];
   const cutoffs: DayNum[] = [];
   for (let c = first; c <= last; c += STEP) cutoffs.push(c);
+  const used: DayNum[] = [];
   for (const c of cutoffs) {
-    const ds = buildDataset(c, today);
+    const ds = buildDataset(world, c);
+    let any = false;
     for (const v of ds.list) {
-      if (v.ageDays < 14 || v.trackDays < 14) continue;
+      if (v.ageDays < 14 || v.trackDays < minHistory) continue;
+      any = true;
       const out = actualOutcome(v, today, HORIZON);
       const short = v.trackDays < 365;
       const common = { cutoff: c, gameId: v.id, short, base: v.base, current: v.currentPrice, actualMin: out.min, actualDrop: out.drop, actualDay: out.day };
       for (const m of ['A', 'B', 'C', 'D'] as ModelId[]) {
         const core = predictCore(ds, v.id, MODEL_CONFIGS[m], { maxDay: HORIZON });
         const hp = summarizeHorizon(core, HORIZON);
-        rows.push({ ...common, model: m, predMin: hp.expectedMin, prob: hp.probCheaper, predDay: firstLikelyDropDay(core, HORIZON) });
+        const rec = recommend({ currentPrice: v.currentPrice, basePrice: v.base, atlPrice: v.atlPrice, currentDiscount: v.currentPct, today: fromDay(c) }, hp);
+        const waited = rec.status === 'wait';
+        rows.push({ ...common, model: m, predMin: hp.expectedMin, prob: hp.probCheaper, predDay: firstLikelyDropDay(core, HORIZON), waited, strategyPrice: strategyPrice(v, today, HORIZON, waited, hp.expectedMin) });
       }
-      rows.push({ ...common, model: 'naive', predMin: v.currentPrice, prob: 0, predDay: null });
+      rows.push({ ...common, model: 'naive', predMin: v.currentPrice, prob: 0, predDay: null, waited: false, strategyPrice: v.currentPrice });
       const sn = seasonalNaive(v, HORIZON);
-      rows.push({ ...common, model: 'seasonal', predMin: sn.min, prob: sn.prob, predDay: sn.day });
+      const snWait = sn.min <= v.currentPrice * 0.85;
+      rows.push({ ...common, model: 'seasonal', predMin: sn.min, prob: sn.prob, predDay: sn.day, waited: snWait, strategyPrice: strategyPrice(v, today, HORIZON, snWait, sn.min) });
     }
+    if (any) used.push(c);
   }
+  const perModel = rows.filter((r) => r.model === 'D').length;
+  // 데모: 앞 1년 선정 / 뒤 1년 검증. 실데이터: 사용 가능한 기준일을 시간 순으로 반분
+  const split = world.mode === 'demo' ? today - 365 : used.length ? used[Math.floor(used.length / 2)] : today;
   const sel = rows.filter((r) => r.cutoff < split);
   const test = rows.filter((r) => r.cutoff >= split);
   const models: Row['model'][] = ['A', 'B', 'C', 'D', 'naive', 'seasonal'];
   const selection = models.map((m) => metrics(sel, m, LABELS[m]));
   const testM = models.map((m) => metrics(test, m, LABELS[m]));
-  const candidates = selection.filter((m) => ['A', 'B', 'C', 'D'].includes(m.modelId as string));
+  const enough = perModel >= MIN_ROWS && sel.length > 0 && test.length > 0;
+  const candidates = selection.filter((m) => ['A', 'B', 'C', 'D'].includes(m.modelId as string) && m.n > 0);
   candidates.sort((a, b) => a.mae - b.mae || a.brier - b.brier);
-  const chosen = candidates[0];
-  const selCut = cutoffs.filter((c) => c < split);
-  const testCut = cutoffs.filter((c) => c >= split);
+  const chosen = enough ? candidates[0] : undefined;
+  const selCut = used.filter((c) => c < split);
+  const testCut = used.filter((c) => c >= split);
+  const period = (list: DayNum[]) => ({ from: list.length ? fromDay(list[0]) : '-', to: list.length ? fromDay(list[list.length - 1]) : '-', cutoffs: list.length });
   return {
+    status: enough ? 'ok' : 'insufficient',
+    dataMode: world.mode,
+    rowsAvailable: perModel,
+    minRowsRequired: MIN_ROWS,
     generatedFor: fromDay(today),
     horizon: HORIZON,
-    selectionPeriod: { from: fromDay(selCut[0]), to: fromDay(selCut[selCut.length - 1]), cutoffs: selCut.length },
-    testPeriod: { from: fromDay(testCut[0]), to: fromDay(testCut[testCut.length - 1]), cutoffs: testCut.length },
+    selectionPeriod: period(selCut),
+    testPeriod: period(testCut),
     selection,
     test: testM,
-    selectedModel: chosen.modelId as ModelId,
-    selectionReason: `선정 구간에서 ${HORIZON}일 누적 최저가 평균 절대 오차(MAE)가 가장 낮은 모델(${chosen.label}, MAE ₩${Math.round(chosen.mae).toLocaleString('ko-KR')})을 선택했습니다. 검증 구간 결과는 선택에 사용하지 않았습니다.`,
-    isSyntheticData: true,
+    selectedModel: (chosen?.modelId as ModelId | undefined) ?? 'D',
+    selectionReason: chosen
+      ? `선정 구간에서 ${HORIZON}일 누적 최저가 평균 절대 오차(MAE)가 가장 낮은 모델(${chosen.label}, MAE ₩${Math.round(chosen.mae).toLocaleString('ko-KR')})을 선택했습니다. 검증 구간 결과는 선택에 사용하지 않았습니다.`
+      : `검증 가능한 예측이 ${perModel}건으로 최소 기준(${MIN_ROWS}건)에 못 미쳐 모델을 선정하지 않았습니다. 기본값으로 모델 D(종합 모델)를 사용하며, 이는 실데이터로 검증된 선택이 아닙니다.`,
+    isSyntheticData: world.mode === 'demo',
     leakageChecks: [
       '기준일마다 그 날까지의 가격 이력만 담은 데이터셋을 새로 구성 (미래 가격 미포함)',
       '기준일 이후 출시되었거나 추적이 시작된 게임은 유사 게임 후보에서 제외',
-      '이용자 수·리뷰 수 등 통계는 기준일 시점 값을 사용',
+      '이용자 수·리뷰 수 등 통계는 기준일 시점 값만 사용 (시점 값이 없으면 유사도 계산에서 제외)',
       '할인 행사는 기준일 이전에 공지된 일정만 확정 일정으로 사용, 나머지는 과거 반복 패턴으로 추정',
       'DLC·후속작 일정은 기준일 이전 공지분만 사용',
       '모델 선택은 선정 구간 결과만 사용, 검증 구간은 공개용 성능 측정에만 사용',
+      '서비스에서 생성한 예측은 predictions 테이블에 원본 그대로 저장(수정·삭제 차단)하고, 실제 결과는 prediction_results 에 별도 기록',
     ],
   };
 }

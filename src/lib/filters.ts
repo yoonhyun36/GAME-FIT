@@ -71,12 +71,13 @@ export function applyFilters(list: GameSummary[], f: ExploreFilters, horizon = 3
       if (f.priceMin !== null && g.currentPrice < f.priceMin) return false;
       if (f.priceMax !== null && g.currentPrice > f.priceMax) return false;
       if (g.currentDiscount < f.discountMin) return false;
-      if (g.rating < f.ratingMin) return false;
-      if (f.korean === 'supported' && g.koreanSupport === 'none') return false;
+      if (f.ratingMin > 0 && (g.rating === null || g.rating < f.ratingMin)) return false;
+      if (f.korean === 'supported' && (g.koreanSupport === 'none' || g.koreanSupport === 'unknown')) return false;
       if (f.korean === 'full' && g.koreanSupport !== 'full') return false;
+      if ((f.atlOnly || f.saleOnly || f.priceMin !== null || f.priceMax !== null || f.discountMin > 0) && g.priceStatus !== 'ok') return false;
       if (f.atlOnly && !g.isAtl) return false;
       if (f.saleOnly && g.currentDiscount === 0) return false;
-      if (f.moreExpected && h.probCheaper < 0.5) return false;
+      if (f.moreExpected && (!g.predictionAvailable || h.probCheaper < 0.5)) return false;
       if (f.savingsMin > 0 && h.expectedSavings < f.savingsMin) return false;
       if (f.rec !== 'any' && g.recommendation.status !== f.rec) return false;
       return true;
@@ -114,7 +115,7 @@ export function filtersFromParams(p: Record<string, string | undefined>): Explor
   if (p.sale === '1') f.saleOnly = true;
   if (p.more === '1') f.moreExpected = true;
   if (p.smin) f.savingsMin = Number(p.smin);
-  if (p.rec === 'buy_now' || p.rec === 'either' || p.rec === 'wait') f.rec = p.rec;
+  if (p.rec === 'buy_now' || p.rec === 'either' || p.rec === 'wait' || p.rec === 'insufficient') f.rec = p.rec;
   if (p.sort && p.sort in SORT_LABEL) f.sort = p.sort as SortKey;
   return f;
 }

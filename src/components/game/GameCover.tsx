@@ -1,4 +1,5 @@
 import { cn } from '@/lib/cn';
+import { CoverImage } from './CoverImage';
 
 /**
  * 게임 대표 이미지 자리표시자.
@@ -20,8 +21,14 @@ export function GameCover({
   size?: 'sm' | 'md' | 'lg';
 }) {
   if (imageUrl) {
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img src={imageUrl} alt={`${title} 대표 이미지`} className={cn('aspect-[460/215] w-full rounded-lg object-cover', className)} />;
+    return (
+      <CoverImage
+        src={imageUrl}
+        alt={`${title} 대표 이미지 (출처: Steam)`}
+        className={cn('aspect-[460/215] w-full rounded-lg object-cover', className)}
+        fallback={<GameCover title={title} titleEn={titleEn} hue={hue} className={className} size={size} />}
+      />
+    );
   }
   const initials = (titleEn ?? title)
     .replace(/[^A-Za-z0-9 ]/g, ' ')

@@ -1,7 +1,8 @@
 import { toDay, type DayNum } from '@/lib/date';
-import { CATALOG, SEQUELS, type CatalogGame } from '../data/catalog';
-import { buildSeries, statsAt, type GameSeries } from '../data/generator';
-import { allOccurrences, type EventOccurrence } from '../data/events';
+import type { CatalogGame } from '../data/catalog';
+import type { GameSeries } from '../data/generator';
+import type { EventOccurrence } from '../data/events';
+import type { World } from '../world/types';
 
 /**
  * 예측용 데이터셋
@@ -156,12 +157,13 @@ export interface GameView {
   lastRunStart: DayNum | null;
   atlPrice: number;
   atlDay: DayNum;
-  owners: number;
-  reviews: number;
+  owners: number | null;
+  reviews: number | null;
   relevantOcc: EventOccurrence[];
 }
 
 export interface Dataset {
+  world: World;
   cutoff: DayNum;
   games: Map<string, GameView>;
   list: GameView[];
@@ -183,25 +185,7 @@ function overlap(a0: number, a1: number, b0: number, b1: number) {
   return Math.max(0, Math.min(a1, b1) - Math.max(a0, b0) + 1);
 }
 
-/** 전체 시리즈 캐시 (오늘 기준으로 한 번만 생성) */
-const seriesCache = new Map<string, Map<string, GameSeries>>();
-
-export function getAllSeries(today: DayNum, anchor: DayNum = today): Map<string, GameSeries> {
-  const key = `${today}|${anchor}`;
-  let m = seriesCache.get(key);
-  if (!m) {
-    m = new Map();
-    for (const g of CATALOG) {
-      if (toDay(g.releaseDate) > today) continue;
-      m.set(g.id, buildSeries(g, today, anchor));
-    }
-    seriesCache.set(key, m);
-    if (seriesCache.size > 4) seriesCache.delete(seriesCache.keys().next().value!);
-  }
-  return m;
-}
-
-export function buildView(s: GameSeries, cutoff: DayNum): GameView | null {
+export function buildView(w: World, s: GameSeries, cutoff: DayNum): GameView | null {
   const { game, release, trackStart, base } = s;
   if (release > cutoff || trackStart > cutoff) return null;
   if (cutoff > s.today) throw new Error('cutoff 이후 데이터는 존재하지 않습니다');
@@ -225,7 +209,7 @@ export function buildView(s: GameSeries, cutoff: DayNum): GameView | null {
   }
 
   // 2) 관련 행사 (cutoff 이전 시작된 것만)
-  const relevantOcc = allOccurrences().filter(
+  const relevantOcc = w.occurrences.filter(
     (o) =>
       o.start <= cutoff &&
       o.end >= release &&
@@ -244,8 +228,8 @@ export function buildView(s: GameSeries, cutoff: DayNum): GameView | null {
     if (d + 10 > cutoff) continue;
     special.push({ id: 'dlc', group: 'dlc', start: d - 4, end: d + 10 });
   }
-  for (const sq of SEQUELS.filter((x) => x.from === game.id)) {
-    const seq = CATALOG.find((g) => g.id === sq.to);
+  for (const sq of w.sequels.filter((x) => x.from === game.id)) {
+    const seq = w.byId.get(sq.to);
     if (!seq) continue;
     const d = toDay(seq.releaseDate);
     if (d + 14 > cutoff) continue;
@@ -322,7 +306,7 @@ export function buildView(s: GameSeries, cutoff: DayNum): GameView | null {
     gaps.length >= 2 && gapMean
       ? Math.sqrt(gaps.reduce((a, g) => a + (g - gapMean) ** 2, 0) / gaps.length) / gapMean
       : null;
-  const stats = statsAt(game, cutoff);
+  const stats = w.statsAt(game, cutoff);
   const curIdx = cutoff - trackStart;
   const curPct = pct[curIdx];
   let saleEnd: DayNum | null = null;
@@ -330,11 +314,12 @@ export function buildView(s: GameSeries, cutoff: DayNum): GameView | null {
     // 판매처가 표시하는 할인 종료일: cutoff 를 포함하는 할인 구간의 종료일
     const st = game.stores[s.bestStore[curIdx]];
     const storeP = s.storePct.get(st)![curIdx];
-    for (const w of s.windows) {
-      if (w.start <= cutoff && w.end >= cutoff && w.stores.includes(st) && w.pct === storeP) {
-        saleEnd = saleEnd === null ? w.end : Math.max(saleEnd, w.end);
+    for (const win of s.windows) {
+      if (win.start <= cutoff && win.end >= cutoff && win.stores.includes(st) && win.pct === storeP) {
+        saleEnd = saleEnd === null ? win.end : Math.max(saleEnd, win.end);
       }
     }
+    if (saleEnd === null && cutoff === s.today) saleEnd = s.storeSaleEnd.get(st) ?? null;
   }
 
   return {
@@ -375,17 +360,17 @@ export function buildView(s: GameSeries, cutoff: DayNum): GameView | null {
 
 const datasetCache = new Map<string, Dataset>();
 
-export function buildDataset(cutoff: DayNum, today: DayNum, anchor: DayNum = today): Dataset {
-  const key = `${cutoff}|${today}|${anchor}`;
+export function buildDataset(world: World, cutoff: DayNum): Dataset {
+  const key = `${world.version}|${cutoff}`;
   const hit = datasetCache.get(key);
   if (hit) return hit;
-  const all = getAllSeries(today, anchor);
   const games = new Map<string, GameView>();
-  for (const s of all.values()) {
-    const v = buildView(s, cutoff);
+  for (const s of world.series.values()) {
+    if (cutoff > s.today) continue;
+    const v = buildView(world, s, cutoff);
     if (v) games.set(v.id, v);
   }
-  const ds: Dataset = { cutoff, games, list: [...games.values()], cache: new Map() };
+  const ds: Dataset = { world, cutoff, games, list: [...games.values()], cache: new Map() };
   datasetCache.set(key, ds);
   if (datasetCache.size > 80) datasetCache.delete(datasetCache.keys().next().value!);
   return ds;

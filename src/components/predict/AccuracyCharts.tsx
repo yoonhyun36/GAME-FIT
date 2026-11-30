@@ -36,7 +36,7 @@ export function AccuracyCharts({ report }: { report: BacktestReport }) {
       </div>
 
       <div className="card overflow-x-auto">
-        <table className="table-base min-w-[980px]">
+        <table className="table-base min-w-[1100px]">
           <thead>
             <tr>
               <th>모델</th>
@@ -48,6 +48,7 @@ export function AccuracyCharts({ report }: { report: BacktestReport }) {
               <th className="text-right">할인 시점 오차</th>
               <th className="text-right">이력 1년 미만 MAE</th>
               <th className="text-right">이력 1년 이상 MAE</th>
+              <th className="text-right">추천 따를 때 평균 절약</th>
             </tr>
           </thead>
           <tbody>
@@ -65,6 +66,10 @@ export function AccuracyCharts({ report }: { report: BacktestReport }) {
                 <td className="num text-right">{m.timingErrorDays === null ? '—' : `${m.timingErrorDays.toFixed(1)}일 (n=${m.timingN})`}</td>
                 <td className="num text-right">{m.shortHistoryMae === null ? '—' : krw(m.shortHistoryMae)}</td>
                 <td className="num text-right">{m.longHistoryMae === null ? '—' : krw(m.longHistoryMae)}</td>
+                <td className="num text-right">
+                  {m.strategySavings === null ? '—' : `${krw(m.strategySavings).replace('무료', '₩0')} (${pct(m.strategySavingsPct ?? 0, 1)})`}
+                  {m.waitShare !== null && m.waitShare > 0 && <span className="block text-[10px] text-subtle">대기 {pct(m.waitShare * 100)} · 성공 {pct((m.waitSuccessRate ?? 0) * 100)}</span>}
+                </td>
               </tr>
             ))}
           </tbody>

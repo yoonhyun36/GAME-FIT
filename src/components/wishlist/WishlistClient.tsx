@@ -153,7 +153,7 @@ export function WishlistClient({ games, today }: { games: GameSummary[]; today: 
                       <td>
                         <Link href={`/game/${g.id}`} className="flex items-center gap-2 hover:text-primary">
                           <span className="w-16 shrink-0">
-                            <GameCover title={g.title} titleEn={g.titleEn} hue={g.coverHue} size="sm" />
+                            <GameCover title={g.title} titleEn={g.titleEn} hue={g.coverHue} imageUrl={g.imageUrl} size="sm" />
                           </span>
                           <span className="min-w-0">
                             <span className="block max-w-[200px] truncate font-medium">{g.title}</span>
@@ -169,10 +169,16 @@ export function WishlistClient({ games, today }: { games: GameSummary[]; today: 
                           <b>{krw(g.currentPrice)}</b>
                         </span>
                       </td>
-                      <td className="num text-right text-muted">{krw(g.atlPrice)}</td>
+                      <td className="num text-right text-muted">{g.priceStatus === 'ok' ? krw(g.atlPrice) : '—'}</td>
                       <td className="num text-right">
-                        <b className="text-primary">✦ {krw(p.expectedMin)}</b>
-                        <span className="block text-[11px] text-subtle">{h}일 · 하락 확률 {Math.round(p.probCheaper * 100)}%</span>
+                        {g.predictionAvailable ? (
+                          <>
+                            <b className="text-primary">✦ {krw(p.expectedMin)}</b>
+                            <span className="block text-[11px] text-subtle">{h}일 · 하락 확률 {Math.round(p.probCheaper * 100)}%</span>
+                          </>
+                        ) : (
+                          <span className="text-xs text-muted">예측 보류<span className="block text-[11px] text-subtle">이력 {g.historyDays}일</span></span>
+                        )}
                       </td>
                       <td className="num text-xs">{p.bestWindow ? <>{formatRange(p.bestWindow.start, p.bestWindow.end)}<span className="block text-[11px] text-subtle">{p.bestWindow.label}</span></> : <span className="text-subtle">예상되는 할인 없음</span>}</td>
                       <td>

@@ -6,9 +6,11 @@ import { horizonFor, recommend, type RecInput } from '@/lib/recommend';
 import { useApp } from '@/components/providers/AppStore';
 import { RecBadge } from '@/components/game/RecBadge';
 import { cn } from '@/lib/cn';
+import { useDataMode } from '@/components/providers/ModeProvider';
 
 export function RecommendationCard({ input, horizons }: { input: RecInput; horizons: HorizonPrediction[] }) {
   const { state, hydrated } = useApp();
+  const live = useDataMode().mode === 'live';
   const wait = hydrated && state.settings.maxWait > 0 ? state.settings.maxWait : 30;
   const h = horizonFor(horizons, wait);
   const rec = recommend(input, h);
@@ -37,7 +39,7 @@ export function RecommendationCard({ input, horizons }: { input: RecInput; horiz
       </div>
       <p className="mt-4 flex gap-1.5 text-xs text-subtle">
         <AlertCircle size={13} className="mt-0.5 shrink-0" />
-        가상 데모 데이터로 계산한 규칙 기반 예측입니다. 실제 가격과 할인 여부를 보장하지 않으며, 기준 기간은 마이페이지의 &lsquo;최대 구매 대기 기간&rsquo;에서 바꿀 수 있습니다.
+        {live ? '실제 가격 이력으로 계산한 규칙 기반 예측이며 실데이터 성능 검증 전입니다.' : '가상 데모 데이터로 계산한 규칙 기반 예측입니다.'} 실제 가격과 할인 여부를 보장하지 않으며, 기준 기간은 마이페이지의 &lsquo;최대 구매 대기 기간&rsquo;에서 바꿀 수 있습니다.
       </p>
     </div>
   );

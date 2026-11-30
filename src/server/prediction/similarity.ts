@@ -58,8 +58,9 @@ export function computeSimilarity(t: GameView, o: GameView): SimilarEntry {
   push('genre', shared.length ? `장르·태그 유사 (${shared.slice(0, 2).join(', ')})` : '장르·태그 유사', jaccard([...tg.genres, ...tg.tags], [...og.genres, ...og.tags]));
   push('price', '출시 정상가 유사', 1 - Math.abs(Math.log(tg.basePrice / og.basePrice)) / Math.log(2.5));
   push('age', '출시 후 경과 기간 유사', 1 - Math.abs(Math.log((t.ageDays + 60) / (o.ageDays + 60))) / Math.log(6));
-  push('scale', '판매 규모 유사', 1 - Math.abs(Math.log10(Math.max(1, t.owners) / Math.max(1, o.owners))) / 1.5);
-  push('reviews', '리뷰 수 규모 유사', 1 - Math.abs(Math.log10(Math.max(1, t.reviews) / Math.max(1, o.reviews))) / 1.5);
+  // 해당 시점의 통계를 모르면(실데이터 과거 시점 등) 임의로 채우지 않고 제외
+  push('scale', '판매 규모 유사', t.owners && o.owners ? 1 - Math.abs(Math.log10(t.owners / o.owners)) / 1.5 : null);
+  push('reviews', '리뷰 수 규모 유사', t.reviews && o.reviews ? 1 - Math.abs(Math.log10(t.reviews / o.reviews)) / 1.5 : null);
   push('platform', '판매 플랫폼 유사', jaccard(tg.stores, og.stores));
   if (t.runs.length >= 2 && o.runs.length >= 2 && t.avgDepth !== null && o.avgDepth !== null) {
     const dist =

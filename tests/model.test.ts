@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { toDay } from '@/lib/date';
 import { buildDataset } from '@/server/prediction/dataset';
+import { demoWorld } from '@/server/world/demo';
 import { MODEL_CONFIGS, predictCore, toPredictionResult } from '@/server/prediction/model';
 import { probReach, daysToReach } from '@/lib/predictionMath';
 
 const TODAY = toDay('2026-11-30');
-const ds = buildDataset(TODAY, TODAY);
+const ds = buildDataset(demoWorld(TODAY), TODAY);
 
 describe('가격 예측 모델', () => {
   it('46개 이상 게임(실제 게임명 30개 이상)을 추적한다', () => {

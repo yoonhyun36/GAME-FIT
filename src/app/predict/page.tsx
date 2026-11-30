@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowRight, BrainCircuit, CalendarRange, GitCompareArrows, Layers, LineChart, Scale, Timer } from 'lucide-react';
-import { getBacktest, getSummaries } from '@/server/repository';
+import { getBacktest, getPricedSummaries, getStatus } from '@/server/repository';
 import { MODEL_CONFIGS } from '@/server/prediction/model';
 import { krw } from '@/lib/format';
 import { PageHeader, SectionHeader } from '@/components/ui/section';
@@ -19,10 +19,13 @@ const STEPS = [
   { icon: LineChart, t: '누적 최저가 분포', d: '기간별 최대 할인율 분포로 예상 최저가·범위·확률을 계산하고, 규칙에 따라 구매 시점을 추천합니다.' },
 ];
 
-export default function PredictPage() {
-  const games = getSummaries();
-  const bt = getBacktest();
+export default async function PredictPage() {
+  const games = await getPricedSummaries();
+  const bt = await getBacktest();
+  const status = await getStatus();
+  const live = status.mode === 'live';
   const testSel = bt.test.find((m) => m.modelId === bt.selectedModel)!;
+  const predictable = games.filter((g) => g.predictionAvailable).length;
   return (
     <div className="space-y-10">
       <PageHeader
@@ -60,13 +63,15 @@ export default function PredictPage() {
                 <li key={m} className={`flex flex-wrap items-center gap-3 rounded-lg border p-3 ${m === bt.selectedModel ? 'border-primary bg-primary-soft/40' : 'border-border'}`}>
                   <span className="flex h-8 w-8 items-center justify-center rounded-md bg-elevated font-black">{m}</span>
                   <span className="min-w-0 flex-1 text-sm">{MODEL_CONFIGS[m].description}</span>
-                  <span className="num text-sm text-muted">검증 MAE {krw(t.mae)}</span>
+                  <span className="num text-sm text-muted">{bt.status === 'ok' ? `검증 MAE ${krw(t.mae)}` : '실데이터 검증 전'}</span>
                   {m === bt.selectedModel && <span className="rounded bg-primary px-1.5 py-0.5 text-[11px] font-bold text-white">현재 적용</span>}
                 </li>
               );
             })}
           </ul>
-          <p className="mt-3 text-xs text-subtle">{bt.selectionReason} 데모 데이터 기준 결과로 실제 시장 성능이 아닙니다.</p>
+          <p className="mt-3 text-xs text-subtle">
+            {bt.selectionReason} {live ? '' : '데모 데이터 기준 결과로 실제 시장 성능이 아닙니다.'}
+          </p>
         </div>
         <div className="card flex flex-col p-5">
           <p className="font-semibold">정직한 예측 표시 원칙</p>
@@ -74,17 +79,21 @@ export default function PredictPage() {
             <li>· 예측값은 ✦ 표시와 보라색으로 실제 관측값과 구분합니다.</li>
             <li>· 신뢰도는 &lsquo;데이터 충분도&rsquo;이며 정확도가 아닙니다.</li>
             <li>· 데이터가 없는 요인은 임의로 채우지 않고 &lsquo;데이터 없음&rsquo;으로 표시합니다.</li>
-            <li>· 실제 데이터 검증 전에는 모든 확률을 시뮬레이션으로 표시합니다.</li>
+            <li>· 실제 데이터 검증 전에는 확률을 &lsquo;검증 전 예측&rsquo;으로 표시합니다.</li>
+            <li>· 가격 이력이 부족한 게임은 예측하지 않고 &lsquo;예측 보류&rsquo;로 표시합니다.</li>
             <li>· 광고·제휴는 예측과 추천 계산에 사용되지 않습니다.</li>
           </ul>
           <Link href="/predict/accuracy" className="mt-auto inline-flex items-center gap-1 pt-4 text-sm font-medium text-primary hover:underline">
-            검증 구간 MAE {krw(testSel.mae)} · 자세히 <ArrowRight size={14} />
+            {bt.status === 'ok' ? `검증 구간 MAE ${krw(testSel.mae)}` : '검증 현황'} · 자세히 <ArrowRight size={14} />
           </Link>
         </div>
       </section>
 
       <section>
-        <SectionHeader title={<>게임별 예측 현황 <DataTag kind="sim" /></>} description={`추적 중인 ${games.length}개 게임의 기간별 예측 요약`} />
+        <SectionHeader
+          title={<>게임별 예측 현황 <DataTag kind="sim" /></>}
+          description={live ? `가격 확보 ${games.length}개 중 예측 가능 ${predictable}개 (가격 이력 ${status.mode === 'live' ? '90' : ''}일 이상) — 나머지는 예측 보류` : `추적 중인 ${games.length}개 게임의 기간별 예측 요약`}
+        />
         <PredictionBoard games={games} />
       </section>
     </div>

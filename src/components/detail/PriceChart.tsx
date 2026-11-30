@@ -8,6 +8,7 @@ import { krw } from '@/lib/format';
 import { STORES } from '@/lib/stores';
 import { useChartColors } from '@/lib/chart';
 import { Segmented } from '@/components/ui/segmented';
+import { useDataMode } from '@/components/providers/ModeProvider';
 
 type Range = '30' | '90' | '365' | 'all';
 
@@ -46,6 +47,7 @@ export function PriceChart({
   const [range, setRange] = useState<Range>('365');
   const [showPred, setShowPred] = useState(true);
   const c = useChartColors();
+  const live = useDataMode().mode === 'live';
   const todayN = toDay(today);
   const futureDays = 90;
 
@@ -172,7 +174,7 @@ export function PriceChart({
                             {o.label} ({o.status === 'confirmed' ? '확정' : '예측'} 일정)
                           </p>
                         )}
-                        <p className="mt-1 opacity-70">시뮬레이션 값 · 실제 가격을 보장하지 않음</p>
+                        <p className="mt-1 opacity-70">{live ? '규칙 기반 예측' : '시뮬레이션 값'} · 실제 가격을 보장하지 않음</p>
                       </>
                     )}
                   </div>
@@ -206,7 +208,7 @@ export function PriceChart({
         </li>
       </ul>
       <p className="mt-2 text-xs text-subtle">
-        현재 최저가 {krw(currentPrice)} · 1년 이전 구간은 주 단위 최저가로 축약 표시 · 모든 가격은 데모 데이터
+        현재 최저가 {krw(currentPrice)} · 1년 이전 구간은 주 단위 최저가로 축약 표시 · {live ? '출처: Steam 한국 스토어 (GAME FIT 수집, 일 단위 최저가)' : '모든 가격은 데모 데이터'}
       </p>
     </div>
   );

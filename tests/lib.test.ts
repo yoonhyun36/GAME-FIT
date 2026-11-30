@@ -62,7 +62,7 @@ describe('에디션·DLC 최적화', () => {
 
 describe('탐색 필터', () => {
   const mk = (id: string, o: Partial<GameSummary>): GameSummary =>
-    ({ id, title: id, titleEn: id, developer: 'd', publisher: 'p', genres: ['RPG'], tags: [], releaseDate: '2020-01-01', stores: ['steam'], currentPrice: 10000, currentDiscount: 0, rating: 80, koreanSupport: 'subtitles', isAtl: false, popularity: 50, recommendation: { status: 'either' }, horizons: [h({ days: 30 })], ...o }) as unknown as GameSummary;
+    ({ id, title: id, titleEn: id, developer: 'd', publisher: 'p', genres: ['RPG'], tags: [], releaseDate: '2020-01-01', stores: ['steam'], currentPrice: 10000, currentDiscount: 0, rating: 80, koreanSupport: 'subtitles', isAtl: false, popularity: 50, priceStatus: 'ok', predictionAvailable: true, recommendation: { status: 'either' }, horizons: [h({ days: 30 })], ...o }) as unknown as GameSummary;
   const list = [
     mk('a', { currentPrice: 5000, currentDiscount: 50, popularity: 10, releaseDate: '2024-01-01' }),
     mk('b', { currentPrice: 20000, popularity: 90, koreanSupport: 'none', horizons: [h({ days: 30, probCheaper: 0.9, expectedSavings: 8000 })] }),

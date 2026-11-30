@@ -1,10 +1,15 @@
 # GAME FIT — 최저가를 넘어, 최적의 구매 시점을 찾다
 
 게임 가격 비교 + **AI 가격 예측 · 구매 시점 추천** 웹사이트입니다.
-현재 가장 싼 판매처를 알려주는 데서 끝나지 않고, 게임별 미래 가격 분포를 예측해 *지금 살지, 기다릴지*를 추천합니다.
 
-> ⚠️ **데모 모드** — 실제 가격 API가 연결되지 않은 초기 버전입니다.
-> 게임명(46개, 실제 게임)을 제외한 **가격·할인 이력·행사 일정·이용자 통계·예측 결과는 모두 가상 데이터**이며, 사이트 전체에 데모 모드 배너와 출처 표시(데모 데이터 / 예측 시뮬레이션 / 공개 정보 참고)가 붙어 있습니다.
+두 가지 데이터 모드가 있으며 **절대 섞이지 않습니다.**
+
+| 모드 | 데이터 | 화면 표시 |
+|---|---|---|
+| `live` (실데이터) | Supabase(PostgreSQL)에 자동 수집한 **Steam 한국 스토어 실제 가격**·메타데이터. 허가되지 않은 판매처는 '데이터 미확보' | 상단 녹색 '실데이터' 배너, 마지막 수집 시각, 갱신 지연 시 빨간 경고 |
+| `demo` (데모) | 개발·시연용 가상 데이터 (게임명만 실제) | 상단 노란 '데모 모드' 배너 |
+
+운영 절차: **[docs/OPERATIONS.md](docs/OPERATIONS.md)** · 데이터 출처·약관: **[docs/DATA_SOURCES.md](docs/DATA_SOURCES.md)**
 
 ---
 
@@ -14,36 +19,39 @@
 npm install
 ```
 
+데모 모드 (외부 서비스 없이 바로 실행):
+
 ```bash
 npm run dev
 ```
 
-브라우저에서 http://localhost:3000 을 엽니다. 별도 데이터베이스·인증·API 키 없이 바로 실행됩니다.
-
-운영 빌드:
+실데이터 모드 (로컬 PostgreSQL 또는 Supabase):
 
 ```bash
-npm run build
+DATABASE_URL=postgresql://... npm run db:migrate
 ```
 
 ```bash
-npm start
+DATABASE_URL=postgresql://... npm run collect -- --jobs=metadata,prices,editions --force
 ```
 
-- Node.js 18.18 이상 (20 이상 권장)
-- 서버 시작 후 **첫 요청은 약 3~10초** 걸립니다. 46개 게임의 예측과 모델 선정용 백테스트(약 1만 건 예측)를 한 번 계산한 뒤 하루 단위로 메모리에 캐시합니다. 이후 요청은 수십 ms 입니다.
-- '오늘' 날짜는 서버 시각(Asia/Seoul) 기준입니다. 재현 가능한 화면이 필요하면 `DEMO_TODAY=2026-11-30` 처럼 고정하세요.
+```bash
+DATA_MODE=live DATABASE_URL=postgresql://... npm run dev
+```
+
+운영 빌드: `npm run build` → `npm start`. Node.js 20 이상 권장.
 
 ## 2. 환경변수
 
-`.env.example` 을 `.env.local` 로 복사해 사용합니다. **모든 키는 서버에서만 읽으며 `NEXT_PUBLIC_` 접두사를 붙이지 않습니다** (`src/server/config.ts`, `import 'server-only'`).
+`.env.example` 에 전체 목록과 설명이 있습니다. 모든 키는 서버에서만 읽고 클라이언트 번들에 포함되지 않습니다(빌드 결과물 검사로 확인).
 
-| 변수 | 기본값 | 설명 |
+| 변수 | 필수 | 설명 |
 |---|---|---|
-| `DATA_MODE` | `demo` | `demo` 또는 `live`. `live` 여도 실시간 연동은 3단계 기능이라 현재는 데모 데이터로 동작하며 `/api/status` 에 상태만 보고합니다. |
-| `ITAD_API_KEY` | (없음) | IsThereAnyDeal API 키 |
-| `STEAM_API_KEY` | (없음) | Steam Web API 키 (위시리스트·라이브러리 연동용, 3단계) |
-| `DEMO_TODAY` | (없음) | 데모 데이터의 기준일 고정 (YYYY-MM-DD) |
+| `DATA_MODE` | live 시 | `demo`(기본) / `live` |
+| `DATABASE_URL` | live 시 | Supabase Transaction pooler 연결 문자열 |
+| `CRON_SECRET` | live 시 | 수집 엔드포인트 인증 (16자 이상) |
+| `ADMIN_PASSWORD`, `ADMIN_SESSION_SECRET` | 관리자 사용 시 | 12자 이상 / 32자 이상 |
+| `ITAD_API_KEY`, `GGDEALS_API_KEY`, 제휴 피드 URL | 허가 후 | 현재 미사용 (연결 모듈만 구현) |
 
 ## 3. 주요 기능 (메뉴별)
 
@@ -88,27 +96,27 @@ npm start
 - 예시(2026-12-01 데모 실행, 검증 구간 MAE): A ₩8,060 · B ₩6,716 · C ₩7,984 · **D ₩6,018** · 현재가 유지 ₩13,358 · 작년 동기 ₩8,895. 이력 1년 미만 게임에서 D ₩3,765 vs A ₩6,712.
   **가상 데이터 기준이며 실제 성능이 아닙니다.** 데모 생성기에 퍼블리셔·수명주기 패턴이 들어 있어 실제보다 쉬운 문제일 수 있습니다.
 
-## 5. 데이터 연동 방법 (실데이터 전환)
+## 5. 실데이터 수집 구조
 
 ```
-src/server/
-  data/catalog.ts     게임 메타데이터 (실연동 시 메타데이터 API로 교체)
-  data/events.ts      할인 행사 일정 (실연동 시 공식 공지 데이터로 교체, announcedAt 유지)
-  data/generator.ts   데모 가격 생성기 ← 실연동 시 비활성화
-  providers/itad.ts   IsThereAnyDeal 어댑터 (준비 중, 공식·공인 판매처 허용 목록 포함)
-  repository.ts       페이지·API 가 사용하는 유일한 데이터 접근 계층
+Steam 한국 스토어 ──(3시간: GitHub Actions / 매일: Vercel Cron)──▶ /api/cron/collect
+                                                                    │  CRON_SECRET 인증
+                                                     src/server/collect/pipeline.ts
+                                  (출처 권한 확인 · 임대 잠금 · 호출 간격 · 재시도 · 로그)
+                                                                    ▼
+          Supabase: games · stores · game_store_mapping · current_prices · price_history(변경 시점만)
+                    discount_events · predictions(수정 불가) · prediction_results · data_sources · collection_logs
+                                                                    ▼
+             src/server/world/live.ts → 기존 예측 모델·화면 (페이지 요청 시 외부 API 호출 없음, 5분 캐시)
 ```
 
-1. `providers/itad.ts` 에서 판매처별 가격 이력을 받아 `GameSeries`(판매처별 일별 할인율 + 정상가) 형태로 변환합니다. `ALLOWED_SHOPS` 로 공식·공인 판매처만 남기고, 같은 에디션(일반판)끼리 매칭합니다.
-2. `prediction/dataset.ts` 의 `getAllSeries()` 가 생성기 대신 1의 결과를 사용하도록 바꿉니다. 예측·백테스트·화면 코드는 수정할 필요가 없습니다.
-3. 행사 일정은 실제 공지일을 `announcedAt` 에 기록해야 백테스트에서 미래 정보가 섞이지 않습니다.
-4. 각 API 문서와 이용 약관(상업적 이용, 저장·가공·재배포 제한)을 확인한 뒤 활성화하고, 실데이터 모드에서는 데모 데이터와 혼합하지 않습니다.
-5. Steam 위시리스트·라이브러리는 이용자 동의(OpenID 로그인 등) 후 공식 API로 가져옵니다(3단계).
-6. DB·인증이 필요해지면 `src/components/providers/AppStore.tsx` 의 load/persist 부분을 Supabase 등으로 교체합니다.
+- 데이터베이스 스키마: `supabase/migrations/` · 커넥터: `src/server/collectors/` · 관리자: `/admin`
+- 가격 이력은 수집 시작일부터 쌓이며, 게임별 이력이 90일(설정 가능) 이상이 되면 예측을 제공합니다. 그 전에는 '예측 보류'.
+- 상세 절차·비용·백업·모니터링: [docs/OPERATIONS.md](docs/OPERATIONS.md)
 
 ## 6. API
 
-모든 응답에 `dataMode: "demo"` 와 데모 안내가 포함됩니다.
+모든 응답에 `dataMode`(`demo`/`live`)와 데이터 안내가 포함됩니다.
 
 | 메서드 | 경로 | 설명 |
 |---|---|---|
@@ -121,6 +129,8 @@ src/server/
 | GET | `/api/games/{id}/predict?model=A\|B\|C\|D` | 모델별 예측 |
 | GET | `/api/events?from=&to=` | 할인 행사 (확정/진행/종료/예측) |
 | GET | `/api/backtest` | 백테스트 보고서 |
+| GET | `/api/health` | 상태 점검 (가격 갱신 지연·DB 장애 시 503) |
+| GET | `/api/cron/collect` | 가격 수집 실행 (`Authorization: Bearer CRON_SECRET`) |
 | POST | `/api/optimize` | `{games:[{id,priority}], budget, horizon, conservative}` → 구매 계획 |
 
 ## 7. 테스트
@@ -129,7 +139,13 @@ src/server/
 npm test
 ```
 
-Vitest 41개 테스트: 기간별 예측 단조성(모든 게임·모든 모델), 생존함수 단조성, 이력 길이에 따른 유사 게임 가중치, 데이터 부족 상태, 10개 요인과 '데이터 없음' 처리, **미래 정보 누출 방지**(기준일까지만 생성한 세계와 전체 이력을 자른 세계의 예측이 동일), 공지 전 행사 미사용, 백테스트 구간 분리·모델 선정 규칙, 예산 제약·우선순위·보수적 계산, 에디션 조합·중복 비용, 검색(초성)·필터·정렬·URL 왕복, 추천 규칙·보장 표현 금지, 알림 6종.
+실데이터 경로 통합 테스트까지 실행하려면 (테스트 DB의 public 스키마를 초기화하므로 운영 DB 금지):
+
+```bash
+TEST_DATABASE_URL=postgresql://.../gamefit_test npm test
+```
+
+Vitest 48개 테스트 — 실데이터 경로 7개(마이그레이션, 변경 시점 이력·할인 감지, 일별 시리즈 복원, 표본 부족 시 성능 미산출, 예측 원본 수정 차단, 결과 기록) 와 기존 41개: 기간별 예측 단조성(모든 게임·모든 모델), 생존함수 단조성, 이력 길이에 따른 유사 게임 가중치, 데이터 부족 상태, 10개 요인과 '데이터 없음' 처리, **미래 정보 누출 방지**(기준일까지만 생성한 세계와 전체 이력을 자른 세계의 예측이 동일), 공지 전 행사 미사용, 백테스트 구간 분리·모델 선정 규칙, 예산 제약·우선순위·보수적 계산, 에디션 조합·중복 비용, 검색(초성)·필터·정렬·URL 왕복, 추천 규칙·보장 표현 금지, 알림 6종.
 
 E2E 점검(서버 실행 중, Playwright 필요):
 
@@ -142,7 +158,7 @@ npm run test:e2e
 ## 8. 기술 스택
 
 Next.js 15 (App Router, API Routes) · React 19 · TypeScript · Tailwind CSS 3 · shadcn/ui 스타일의 자체 UI 컴포넌트(`src/components/ui`) · Recharts 3 · Lucide · Pretendard(npm 패키지로 자체 호스팅) · Vitest.
-초기 데모는 DB·인증 없이 localStorage 에 저장합니다 (`gamefit:v1` 키, 마이페이지에서 초기화 가능).
+실데이터는 Supabase(PostgreSQL, `postgres` 드라이버)에 저장하고, 위시리스트·설정 등 이용자 데이터는 localStorage(`gamefit:v1`)에 저장합니다. 관리자 인증은 서명 쿠키 방식입니다.
 
 ## 9. 설계 원칙
 
@@ -153,9 +169,11 @@ Next.js 15 (App Router, API Routes) · React 19 · TypeScript · Tailwind CSS 3 
 
 ## 10. 구현 현황
 
-| 단계 | 항목 | 상태 |
-|---|---|---|
-| 1단계 | 메인, 검색·필터, 게임 상세, 판매처 비교, 과거·미래 가격 그래프, 기간별 예상 최저가, 구매 시점 추천, 예상 절약액, 위시리스트, 구매 최적화, 반응형 | 완료 |
-| 2단계 | 할인 캘린더, 알림 설정(웹), 가성비 분석, 퍼블리셔 할인 패턴 분석, 에디션·DLC 비교, 구매 vs 구독, 커뮤니티, 마이페이지 | 완료 (이메일·푸시 알림은 준비 중) |
-| 3단계 | 친구 그룹 구매 비교 | 직접 입력 방식으로 구현 (계정 연동은 준비 중) |
-| 3단계 | 실제 외부 API 연동, ML 예측, Steam 위시리스트·라이브러리 연동, 브라우저 확장, 콘솔 가격, 개발사용 분석, 예측 API 상용화 | 준비 중 (구조·어댑터·화면 안내 마련) |
+| 항목 | 상태 |
+|---|---|
+| 데모 웹사이트 전체 기능 (메인·탐색·상세·비교·예측·검증·최적화·캘린더·커뮤니티·위시리스트·알림·마이페이지) | 완료 |
+| 실데이터 모드: DB 스키마·RLS, Steam 한국 가격·메타데이터·에디션·동시 접속자 수집, 자동 수집(크론), 수집 로그 | 완료 (로컬 PostgreSQL + 실제 Steam 으로 검증) |
+| 예측 스냅샷 저장(수정 불가)·결과 기록·실데이터 백테스트·검증 페이지 실/가상 분리 | 완료 (실제 수치는 이력이 쌓인 뒤 표시) |
+| 관리자 페이지 (인증, 현황, 게임·출처·판매처·행사 관리, 수동 실행, 비용) | 완료 |
+| Steam 외 판매처, 과거 가격 이력, 플레이 시간, 구독·무료 배포 데이터 | 이용 허가·계약 필요 → 연결 구조만 |
+| 커뮤니티 서버 저장·회원 계정, 이메일·푸시 알림, Steam 계정 연동 | 준비 중 |

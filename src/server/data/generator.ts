@@ -39,6 +39,8 @@ export interface GameSeries {
   bestStore: Uint8Array; // game.stores 인덱스
   bestPct: Uint8Array;
   windows: RawWindow[];
+  /** 각 판매처의 할인 종료일을 판매처가 제공하는지 (실데이터: Steam 은 미제공) */
+  saleEndKnown?: boolean;
 }
 
 const STEPS = [10, 15, 20, 25, 30, 33, 35, 40, 45, 50, 55, 60, 65, 67, 70, 75, 80, 85, 90];

@@ -20,13 +20,15 @@ export interface CatalogGame {
   basePrice: number;
   stores: StoreId[];
   korean: KoreanSupport;
+  /** max = 0 이면 최대 인원 정보 없음 */
   mp: { coop: boolean; pvp: boolean; max: number; cross: boolean; friendPass?: boolean };
-  rating: number;
+  /** 긍정 평가 비율(%) — 실데이터에서 확보하지 못하면 null */
+  rating: number | null;
   reviews: number;
   owners: number;
   peak: number;
-  playtime: [number, number];
-  volume: '대형' | '중형' | '소형';
+  playtime: [number | null, number | null];
+  volume: '대형' | '중형' | '소형' | null;
   dlcs: { id: string; name: string; date: string; price: number }[];
   subs: ('gamepass' | 'eaplay' | 'ubisoftplus')[];
   /** 데모 시나리오: 가격 추적 기간이 짧은 게임 (일 수) */
@@ -51,7 +53,7 @@ export const CATALOG: CatalogGame[] = [
   { id: 'hades', title: '하데스', titleEn: 'Hades', releaseDate: '2020-09-17', developer: 'Supergiant Games', publisher: 'Supergiant Games', genres: ['로그라이크', '액션'], tags: ['인디', '신화', '고난도'], series: 'Hades', steamAppId: 1145360, basePrice: 26000, stores: ['steam', 'epic', 'humble', 'gmg'], korean: 'subtitles', mp: mp(SP), rating: 98, reviews: 260000, owners: 8000000, peak: 37000, playtime: [22, 95], volume: '중형', dlcs: [], subs: ['gamepass'] },
   { id: 'hades-2', title: '하데스 II', titleEn: 'Hades II', releaseDate: '2025-09-25', developer: 'Supergiant Games', publisher: 'Supergiant Games', genres: ['로그라이크', '액션'], tags: ['인디', '신화', '고난도'], series: 'Hades', steamAppId: 1145350, basePrice: 32000, stores: ['steam', 'epic'], korean: 'subtitles', mp: mp(SP), rating: 95, reviews: 90000, owners: 3500000, peak: 110000, playtime: [35, 120], volume: '중형', dlcs: [], subs: [] },
   { id: 'hollow-knight', title: '할로우 나이트', titleEn: 'Hollow Knight', releaseDate: '2017-02-24', developer: 'Team Cherry', publisher: 'Team Cherry', genres: ['메트로배니아', '액션'], tags: ['인디', '2D', '고난도'], series: 'Hollow Knight', steamAppId: 367520, basePrice: 16500, stores: ['steam', 'gog', 'humble', 'fanatical'], korean: 'subtitles', mp: mp(SP), rating: 97, reviews: 340000, owners: 15000000, peak: 70000, playtime: [27, 63], volume: '중형', dlcs: [], subs: ['gamepass'] },
-  { id: 'hollow-knight-silksong', title: '할로우 나이트: 실크송', titleEn: 'Hollow Knight: Silksong', releaseDate: '2025-09-04', developer: 'Team Cherry', publisher: 'Team Cherry', genres: ['메트로배니아', '액션'], tags: ['인디', '2D', '고난도'], series: 'Hollow Knight', basePrice: 21500, stores: ['steam', 'gog', 'humble'], korean: 'subtitles', mp: mp(SP), rating: 90, reviews: 150000, owners: 6000000, peak: 580000, playtime: [32, 70], volume: '중형', dlcs: [], subs: ['gamepass'] },
+  { id: 'hollow-knight-silksong', title: '할로우 나이트: 실크송', titleEn: 'Hollow Knight: Silksong', releaseDate: '2025-09-04', developer: 'Team Cherry', publisher: 'Team Cherry', genres: ['메트로배니아', '액션'], tags: ['인디', '2D', '고난도'], series: 'Hollow Knight', steamAppId: 1030300, basePrice: 21500, stores: ['steam', 'gog', 'humble'], korean: 'subtitles', mp: mp(SP), rating: 90, reviews: 150000, owners: 6000000, peak: 580000, playtime: [32, 70], volume: '중형', dlcs: [], subs: ['gamepass'] },
   { id: 'stardew-valley', title: '스타듀 밸리', titleEn: 'Stardew Valley', releaseDate: '2016-02-26', developer: 'ConcernedApe', publisher: 'ConcernedApe', genres: ['시뮬레이션', 'RPG'], tags: ['인디', '농장', '협동', '힐링'], steamAppId: 413150, basePrice: 16000, stores: ['steam', 'gog', 'humble'], korean: 'subtitles', mp: mp([true, false, 8, false]), rating: 98, reviews: 700000, owners: 30000000, peak: 240000, playtime: [53, 170], volume: '대형', dlcs: [], subs: [] },
   { id: 'terraria', title: '테라리아', titleEn: 'Terraria', releaseDate: '2011-05-16', developer: 'Re-Logic', publisher: 'Re-Logic', genres: ['샌드박스', '액션'], tags: ['인디', '2D', '협동', '생존'], steamAppId: 105600, basePrice: 10500, stores: ['steam', 'gog', 'humble'], korean: 'none', mp: mp([true, true, 8, false]), rating: 97, reviews: 1100000, owners: 45000000, peak: 490000, playtime: [52, 200], volume: '대형', dlcs: [], subs: [] },
   { id: 'sekiro', title: 'SEKIRO: SHADOWS DIE TWICE', titleEn: 'Sekiro: Shadows Die Twice', releaseDate: '2019-03-22', developer: 'FromSoftware', publisher: 'Activision', genres: ['액션', '어드벤처'], tags: ['소울라이크', '고난도', '닌자'], steamAppId: 814380, basePrice: 64800, stores: ['steam', 'gmg', 'fanatical'], korean: 'subtitles', mp: mp(SP), rating: 95, reviews: 240000, owners: 10000000, peak: 125000, playtime: [30, 71], volume: '중형', dlcs: [], subs: [] },

@@ -15,7 +15,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
         title="가격 비교"
         description="공식 플랫폼·퍼블리셔 스토어와 퍼블리셔 공인 키 판매처의 가격을 같은 에디션(일반판) 기준으로 비교합니다. 비공식 키 재판매 사이트는 포함하지 않습니다."
       />
-      <CompareClient games={getSummaries()} initialId={game} />
+      <CompareClient games={await getSummaries()} initialId={game} />
     </>
   );
 }

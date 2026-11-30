@@ -16,15 +16,15 @@ import { cn } from '@/lib/cn';
 type Tab = 'edition' | 'subscription' | 'value';
 
 export function PurchaseTools(props: {
-  editions: { contents: ContentItem[]; products: EditionProduct[] };
+  editions: { contents: ContentItem[]; products: EditionProduct[]; note?: string };
   subscriptions: SubscriptionInfo[];
   currentPrice: number;
-  expectedMin30: number;
-  playtimeMain: number;
-  playtimeComplete: number;
-  rating: number;
-  contentVolume: string;
-  medianCostPerHour: number;
+  expectedMin30: number | null;
+  playtimeMain: number | null;
+  playtimeComplete: number | null;
+  rating: number | null;
+  contentVolume: string | null;
+  medianCostPerHour: number | null;
 }) {
   const [tab, setTab] = useState<Tab>('edition');
   return (
@@ -47,7 +47,7 @@ export function PurchaseTools(props: {
   );
 }
 
-function EditionOptimizer({ contents, products }: { contents: ContentItem[]; products: EditionProduct[] }) {
+function EditionOptimizer({ contents, products, note }: { contents: ContentItem[]; products: EditionProduct[]; note?: string }) {
   const [owned, setOwned] = useState<string[]>([]);
   const [wanted, setWanted] = useState<string[]>(contents.map((c) => c.id));
   const options = useMemo(() => optimizeEditions(contents, products, owned, wanted), [contents, products, owned, wanted]);
@@ -89,7 +89,8 @@ function EditionOptimizer({ contents, products }: { contents: ContentItem[]; pro
       </div>
       <div className="lg:col-span-3">
         <p className="label mb-2">원하는 콘텐츠를 확보하는 구매 조합 (총비용 낮은 순)</p>
-        {products.length === 1 && <p className="mb-3 text-sm text-muted">이 게임은 데모 데이터상 일반판 외 에디션·DLC가 없습니다.</p>}
+        {note && <p className="mb-3 text-xs text-muted">{note}</p>}
+        {products.length <= 1 && !note && <p className="mb-3 text-sm text-muted">일반판 외 에디션·DLC 정보가 없습니다.</p>}
         {options.length === 0 ? (
           <p className="text-sm text-muted">선택한 콘텐츠를 모두 포함하는 조합이 없습니다.</p>
         ) : (
@@ -115,14 +116,33 @@ function EditionOptimizer({ contents, products }: { contents: ContentItem[]; pro
   );
 }
 
-function SubscriptionCompare({ subs, price, expected }: { subs: SubscriptionInfo[]; price: number; expected: number }) {
+function SubscriptionCompare({ subs, price, expected }: { subs: SubscriptionInfo[]; price: number; expected: number | null }) {
   const [months, setMonths] = useState(3);
   const c = useChartColors();
-  const included = subs.filter((s) => s.includes);
-  const chartSubs = included.length ? included : subs.slice(0, 1);
+  const known = subs.filter((s) => s.monthlyPrice !== null);
+  if (!known.length) {
+    return (
+      <div className="space-y-3">
+        <p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted">
+          구독 서비스 요금과 카탈로그 포함 여부는 <b className="text-fg">데이터 미확보</b>입니다. 공식 데이터 연동 전까지 구독 비교 계산을 하지 않습니다 (지금 구매가 {price.toLocaleString('ko-KR')}원).
+        </p>
+        <ul className="grid gap-2 sm:grid-cols-3">
+          {subs.map((s) => (
+            <li key={s.id} className="rounded-lg border border-dashed border-border p-3 text-sm">
+              <p className="font-medium">{s.name}</p>
+              <p className="text-xs text-muted">{s.note}</p>
+            </li>
+          ))}
+        </ul>
+        <p className="text-xs text-muted">직접 구매는 영구 이용권, 구독은 구독 기간·카탈로그 포함 기간 동안만 이용할 수 있는 기간제 이용권입니다.</p>
+      </div>
+    );
+  }
+  const included = known.filter((s) => s.includes);
+  const chartSubs = included.length ? included : known.slice(0, 1);
   const data = Array.from({ length: 25 }, (_, m) => {
     const row: Record<string, number> = { m };
-    for (const s of chartSubs) row[s.id] = s.monthlyPrice * m;
+    for (const s of chartSubs) row[s.id] = (s.monthlyPrice ?? 0) * m;
     return row;
   });
   return (
@@ -143,11 +163,12 @@ function SubscriptionCompare({ subs, price, expected }: { subs: SubscriptionInfo
             <span className="flex items-center gap-2">
               <InfinityIcon size={16} className="text-primary" /> 30일 내 예상 최저가에 구매
             </span>
-            <b className="num text-primary">{krw(expected)}</b>
+            <b className="num text-primary">{expected === null ? '예측 보류' : krw(expected)}</b>
           </li>
-          {subs.map((s) => {
-            const cost = s.monthlyPrice * months;
-            const breakeven = Math.ceil(price / s.monthlyPrice);
+          {known.map((s) => {
+            const monthly = s.monthlyPrice ?? 0;
+            const cost = monthly * months;
+            const breakeven = Math.ceil(price / Math.max(1, monthly));
             return (
               <li key={s.id} className={cn('rounded-lg border p-3', s.includes ? 'border-border' : 'border-dashed border-border opacity-60')}>
                 <div className="flex items-center justify-between">
@@ -157,7 +178,7 @@ function SubscriptionCompare({ subs, price, expected }: { subs: SubscriptionInfo
                   <b className="num">{s.includes ? krw(cost) : '미포함'}</b>
                 </div>
                 <p className="mt-1 text-[11px] text-muted">
-                  월 {krw(s.monthlyPrice)} · {s.note}
+                  월 {krw(monthly)} · {s.note}
                   {s.includes && ` · ${breakeven}개월 이상 이용 시 구매가 더 저렴`}
                 </p>
               </li>
@@ -220,13 +241,13 @@ function ValueAnalysis({
   medianCostPerHour,
 }: {
   currentPrice: number;
-  playtimeMain: number;
-  playtimeComplete: number;
-  rating: number;
-  contentVolume: string;
-  medianCostPerHour: number;
+  playtimeMain: number | null;
+  playtimeComplete: number | null;
+  rating: number | null;
+  contentVolume: string | null;
+  medianCostPerHour: number | null;
 }) {
-  const [hours, setHours] = useState(playtimeMain);
+  const [hours, setHours] = useState(playtimeMain ?? 20);
   const cph = currentPrice / Math.max(1, hours);
   return (
     <div className="grid gap-5 lg:grid-cols-2 [&>*]:min-w-0">
@@ -234,11 +255,11 @@ function ValueAnalysis({
         <div className="grid grid-cols-2 gap-2 text-sm">
           {[
             ['현재 구매 가격', krw(currentPrice)],
-            ['이용자 평가 (데모)', `긍정 ${rating}%`],
-            ['메인 플레이 시간 (참고)', `약 ${playtimeMain}시간`],
-            ['완전 공략 (참고)', `약 ${playtimeComplete}시간`],
-            ['콘텐츠 분량', contentVolume],
-            ['카탈로그 중앙값', `${krw(medianCostPerHour)}/시간`],
+            ['이용자 평가', rating === null ? '데이터 미확보' : `긍정 ${rating}%`],
+            ['메인 플레이 시간 (참고)', playtimeMain === null ? '데이터 미확보' : `약 ${playtimeMain}시간`],
+            ['완전 공략 (참고)', playtimeComplete === null ? '데이터 미확보' : `약 ${playtimeComplete}시간`],
+            ['콘텐츠 분량', contentVolume ?? '데이터 미확보'],
+            ['카탈로그 중앙값', medianCostPerHour === null ? '데이터 미확보' : `${krw(medianCostPerHour)}/시간`],
           ].map(([l, v]) => (
             <div key={l} className="rounded-lg border border-border p-3">
               <p className="text-[11px] text-muted">{l}</p>
@@ -250,7 +271,7 @@ function ValueAnalysis({
           <span className="label">
             나의 예상 플레이 시간: <b className="num text-fg">{hours}시간</b>
           </span>
-          <input type="range" min={1} max={Math.max(playtimeComplete, 20)} value={hours} onChange={(e) => setHours(Number(e.target.value))} className="mt-2 w-full" aria-label="예상 플레이 시간" />
+          <input type="range" min={1} max={Math.max(playtimeComplete ?? 0, 100)} value={hours} onChange={(e) => setHours(Number(e.target.value))} className="mt-2 w-full" aria-label="예상 플레이 시간" />
         </label>
       </div>
       <div className="flex flex-col justify-center rounded-xl border border-border bg-bg/40 p-5">
@@ -259,10 +280,10 @@ function ValueAnalysis({
         </p>
         <p className="num mt-2 text-4xl font-black">{krw(cph)}</p>
         <p className="mt-1 text-sm text-muted">
-          {hours}시간 플레이 기준 · 카탈로그 중앙값({krw(medianCostPerHour)}/시간) 대비 {cph <= medianCostPerHour ? '낮은 편' : '높은 편'}
+          {hours}시간 플레이 기준{medianCostPerHour !== null ? ` · 카탈로그 중앙값(${krw(medianCostPerHour)}/시간) 대비 ${cph <= medianCostPerHour ? '낮은 편' : '높은 편'}` : ' · 플레이 시간 통계가 없어 직접 입력한 시간으로 계산'}
         </p>
         <p className="mt-4 rounded-lg bg-elevated px-3 py-2 text-xs text-muted">
-          예상 플레이 시간은 참고 지표이며 게임의 품질이나 재미와 같지 않습니다. 짧고 밀도 높은 게임이 더 큰 만족을 줄 수 있습니다. 플레이 시간·평가는 데모 데이터입니다.
+          예상 플레이 시간은 참고 지표이며 게임의 품질이나 재미와 같지 않습니다. 짧고 밀도 높은 게임이 더 큰 만족을 줄 수 있습니다. {playtimeMain === null ? '평균 플레이 시간은 허가된 데이터 출처가 없어 수집하지 않습니다.' : '플레이 시간·평가는 데모 데이터입니다.'}
         </p>
       </div>
     </div>

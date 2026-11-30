@@ -85,7 +85,7 @@ export function MyPageClient({ games, today, genres }: { games: GameSummary[]; t
         <StatTile label="위시리스트" value={`${state.wishlist.length}개`} />
         <StatTile label="보유 게임" value={`${state.owned.length}개`} />
         <StatTile label="이번 달 구매 금액" value={krw(thisMonth).replace('무료', '₩0')} sub={`월 예산 ${krw(s.monthlyBudget)}`} tone={thisMonth > s.monthlyBudget ? 'danger' : 'default'} />
-        <StatTile label="확정 절약액" value={krw(confirmed).replace('무료', '₩0')} tone="success" sub="구매 기록 + 비교 기준 확인분 (데모 가격 기준)" />
+        <StatTile label="확정 절약액" value={krw(confirmed).replace('무료', '₩0')} tone="success" sub="구매 기록 중 구매일 가격 기록으로 비교 기준이 확인된 건만" />
         <StatTile label={<span className="text-primary">✦ 예상 절약액</span>} value={krw(expected).replace('무료', '₩0')} tone="primary" sub={`위시리스트를 최대 ${s.maxWait || 30}일 기다릴 때 (예상)`} />
       </div>
 
@@ -216,7 +216,7 @@ export function MyPageClient({ games, today, genres }: { games: GameSummary[]; t
                 ))}
               </tbody>
             </table>
-            <p className="mt-2 text-[11px] text-subtle">확정 절약액 = 구매일의 정상가 − 결제 금액. 구매일 가격 기록이 확인된 경우에만 확정으로 표시합니다 (현재 가격 기록은 데모 데이터).</p>
+            <p className="mt-2 text-[11px] text-subtle">확정 절약액 = 구매일의 정상가 − 결제 금액. 구매일 가격 기록이 확인된 경우에만 확정으로 표시합니다 (실데이터 모드: 수집 시작 이후 날짜만 확인 가능).</p>
           </div>
         )}
       </section>
