@@ -1,3 +1,4 @@
+import { formatSaleEnd } from '@/lib/dateTime';
 import Link from 'next/link';
 import type { GameSummary } from '@/lib/types';
 import { krw, prob } from '@/lib/format';
@@ -39,6 +40,7 @@ export function GameRow({ g, horizon = 30 }: { g: GameSummary; horizon?: number 
               <DiscountBadge pct={g.currentDiscount} className="text-[10px]" />
               <span className="num font-bold">{krw(g.currentPrice)}</span>
               {g.predictionAvailable && <span className="num text-xs text-primary">→ {krw(h.expectedMin)}</span>}
+              {g.currentDiscount > 0 && g.saleEndsAtIso && <span className="text-[11px] text-warning">~{formatSaleEnd(g.saleEndsAtIso).replace(/\s\(.\)/, '')}</span>}
             </>
           ) : (
             <span className="text-xs text-muted">{g.priceStatus === 'unavailable' ? '단독 판매가 확인 불가' : '가격 확인 불가'}</span>
@@ -52,7 +54,11 @@ export function GameRow({ g, horizon = 30 }: { g: GameSummary; horizon?: number 
               <DiscountBadge pct={g.currentDiscount} className="text-[10px]" />
               <b className={cn(g.currentDiscount > 0 && 'text-success')}>{krw(g.currentPrice)}</b>
             </span>
-            <span className="text-[11px] text-subtle">{g.dataMode === 'live' ? `수집 ${g.historyDays}일 최저 ` : '역대 '}{krw(g.atlPrice)}</span>
+            {g.currentDiscount > 0 && g.saleEndsAtIso ? (
+              <span className="text-[11px] font-medium text-warning">{formatSaleEnd(g.saleEndsAtIso).replace(/\s\(.\)/, '')} 종료</span>
+            ) : (
+              <span className="text-[11px] text-subtle">{g.dataMode === 'live' ? `수집 ${g.historyDays}일 최저 ` : '역대 '}{krw(g.atlPrice)}</span>
+            )}
           </>
         ) : (
           <span className="text-muted">{g.priceStatus === 'unavailable' ? '단독 판매가 확인 불가' : '가격 확인 불가'}</span>

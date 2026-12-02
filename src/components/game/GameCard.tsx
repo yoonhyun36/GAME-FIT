@@ -9,6 +9,7 @@ import { DiscountBadge, PriceBlock } from './Price';
 import { RecBadge } from './RecBadge';
 import { WishlistButton } from './WishlistButton';
 import { atlLabel } from '@/lib/labels';
+import { formatSaleEnd } from '@/lib/dateTime';
 
 /** 예측값 표시 규칙: ✦(Sparkles) 아이콘 + primary 색상 = 예측(시뮬레이션) 값 */
 export function PredLabel({ children }: { children: React.ReactNode }) {
@@ -110,7 +111,11 @@ export function SaleCard({ g }: { g: GameSummary }) {
       <PriceBlock price={g.currentPrice} base={g.basePrice} discount={g.currentDiscount} size="sm" />
       <div className="mt-auto flex flex-wrap items-center justify-between gap-1.5 text-[11px] text-muted">
         <RecBadge status={g.recommendation.status} />
-        {g.saleEndsAt && <span>~{formatKDate(g.saleEndsAt, { year: false })} 종료</span>}
+        {g.saleEndsAtIso ? (
+          <span className="font-medium text-warning">~{formatSaleEnd(g.saleEndsAtIso).replace(/\s\(.\)/, '')} 종료</span>
+        ) : (
+          g.saleEndsAt && <span>~{formatKDate(g.saleEndsAt, { year: false })} 종료</span>
+        )}
       </div>
     </CardShell>
   );
