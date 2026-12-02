@@ -155,7 +155,7 @@ export async function applyPrice(
 const JOBS: Record<Job, (c: JobCtx) => Promise<void>> = {
   async prices(c) {
     const rows = await c.sql`
-      select m.id, m.game_id, m.store_id, m.external_id, g.title_ko as title from game_store_mapping m join games g on g.id = m.game_id
+      select m.id, m.game_id, m.store_id, m.external_id, g.title_ko as title, g.is_free from game_store_mapping m join games g on g.id = m.game_id
       where m.store_id = 'steam' and m.product_type = 'base' and m.active and g.active
       ${c.gameIds?.length ? c.sql`and m.game_id in ${c.sql(c.gameIds)}` : c.sql``}`;
     c.counts.total = rows.length;
@@ -172,10 +172,12 @@ const JOBS: Record<Job, (c: JobCtx) => Promise<void>> = {
       const input: PriceInput =
         p.status === 'priced'
           ? { currency: p.currency!, priceType: p.currency === 'KRW' ? 'local' : 'converted', base: p.initial!, final: p.final!, discount: p.discount!, available: true }
-          : p.status === 'free'
+          : // 가격 정보가 없다고 무료는 아니다: 메타데이터로 무료 게임임이 확인된 경우만 0원
+            p.status === 'free' && r.is_free === true
             ? { currency: 'KRW', priceType: 'local', base: 0, final: 0, discount: 0, available: true }
             : { currency: 'KRW', priceType: 'local', base: null, final: null, discount: null, available: false };
       const changed = await applyPrice(c.sql, { id: Number(r.id), game_id: r.game_id, store_id: r.store_id, title: r.title }, input, 'steam_store', c.now);
+      if (p.status === 'free' && r.is_free !== true) c.errors.push(`${r.game_id}: Steam 단독 판매가 없음 (번들·다른 상품으로만 판매) — 매핑 확인 필요`);
       c.counts.ok++;
       if (changed) c.counts.changed++;
     }

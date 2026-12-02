@@ -41,7 +41,7 @@ export function GameRow({ g, horizon = 30 }: { g: GameSummary; horizon?: number 
               {g.predictionAvailable && <span className="num text-xs text-primary">→ {krw(h.expectedMin)}</span>}
             </>
           ) : (
-            <span className="text-xs text-muted">{g.priceStatus === 'unavailable' ? '한국 스토어 미판매' : '가격 확인 불가'}</span>
+            <span className="text-xs text-muted">{g.priceStatus === 'unavailable' ? '단독 판매가 확인 불가' : '가격 확인 불가'}</span>
           )}
         </div>
       </div>
@@ -55,7 +55,7 @@ export function GameRow({ g, horizon = 30 }: { g: GameSummary; horizon?: number 
             <span className="text-[11px] text-subtle">{g.dataMode === 'live' ? `수집 ${g.historyDays}일 최저 ` : '역대 '}{krw(g.atlPrice)}</span>
           </>
         ) : (
-          <span className="text-muted">{g.priceStatus === 'unavailable' ? '한국 스토어 미판매' : '가격 확인 불가'}</span>
+          <span className="text-muted">{g.priceStatus === 'unavailable' ? '단독 판매가 확인 불가' : '가격 확인 불가'}</span>
         )}
       </Cell>
       {!g.predictionAvailable ? (

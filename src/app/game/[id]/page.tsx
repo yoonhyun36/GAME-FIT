@@ -143,8 +143,8 @@ export default async function GameDetailPage({ params }: Props) {
           }
         />
         {!priced ? (
-          <InsufficientPanel title={g.priceStatus === 'unavailable' ? '한국 스토어에서 판매 중이 아님' : '가격 확인 불가'} days={0} need={need || 1}>
-            <p className="mt-2 text-sm text-muted">{g.priceStatus === 'unavailable' ? 'Steam 한국 스토어에서 현재 구매할 수 없는 상품입니다.' : '아직 가격이 수집되지 않았습니다. 다음 수집 주기에 갱신됩니다.'}</p>
+          <InsufficientPanel title={g.priceStatus === 'unavailable' ? 'Steam 단독 판매가 확인 불가' : '가격 확인 불가'} days={0} need={need || 1}>
+            <p className="mt-2 text-sm text-muted">{g.priceStatus === 'unavailable' ? 'Steam 한국 스토어에서 이 상품의 단독 가격이 제공되지 않습니다 (판매 중단 또는 번들·다른 에디션으로만 판매).' : '아직 가격이 수집되지 않았습니다. 다음 수집 주기에 갱신됩니다.'}</p>
           </InsufficientPanel>
         ) : (
           <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
