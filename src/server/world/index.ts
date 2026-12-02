@@ -12,6 +12,9 @@ import type { World } from './types';
 let cached: { w: World; at: number } | null = null;
 let inflight: Promise<World> | null = null;
 let lastError: string | null = null;
+const instanceStartedAt = new Date().toISOString();
+let lastLoadMs: number | null = null;
+let loads = 0;
 const TTL = Number(process.env.WORLD_CACHE_SECONDS ?? 300) * 1000;
 
 export async function getWorld(): Promise<World> {
@@ -20,9 +23,12 @@ export async function getWorld(): Promise<World> {
   if (cached && Date.now() - cached.at < TTL) return cached.w;
   // 같은 시점에 여러 곳(레이아웃·페이지)이 요청해도 DB 로드는 한 번만
   if (!inflight) {
+    const t0 = Date.now();
     inflight = loadLiveWorld(getDb())
       .then((w) => {
         cached = { w, at: Date.now() };
+        lastLoadMs = Date.now() - t0;
+        loads++;
         lastError = null;
         return w;
       })
@@ -45,6 +51,11 @@ export async function getWorld(): Promise<World> {
 
 export function invalidateWorld() {
   cached = null;
+}
+
+/** 진단용: 이 서버 인스턴스의 시작 시각·DB 로드 횟수·마지막 로드 시간 */
+export function worldStats() {
+  return { instanceStartedAt, loads, lastLoadMs, cacheAgeSec: cached ? Math.round((Date.now() - cached.at) / 1000) : null, lastError };
 }
 
 export function getWorldError() {
