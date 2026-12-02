@@ -24,11 +24,47 @@ export const viewport: Viewport = {
 
 const themeScript = `(function(){try{var s=JSON.parse(localStorage.getItem('gamefit:v1')||'{}');var t=(s.settings&&s.settings.theme)==='light'?'light':'dark';var e=document.documentElement;e.classList.remove('dark','light');e.classList.add(t);}catch(e){}})();`;
 
+function dbHint(msg: string) {
+  if (/password authentication failed/i.test(msg)) return 'DATABASE_URL 의 비밀번호가 Supabase 데이터베이스 비밀번호와 다릅니다. [YOUR-PASSWORD] 자리를 실제 비밀번호로 바꿨는지, 비밀번호를 재설정했다면 새 값으로 바꿨는지 확인하세요.';
+  if (/Tenant or user not found/i.test(msg)) return 'DATABASE_URL 의 사용자 이름이 올바르지 않습니다. Supabase Connect 화면의 Transaction pooler 주소를 그대로 복사하세요 (사용자 이름이 postgres.프로젝트ID 형식).';
+  if (/does not exist/i.test(msg)) return '데이터베이스 테이블이 없습니다. supabase/migrations 의 SQL 3개를 순서대로 실행했는지 확인하세요.';
+  if (/ENOTFOUND|getaddrinfo|ECONNREFUSED|timeout/i.test(msg)) return '데이터베이스 주소에 접속할 수 없습니다. 연결 주소(호스트·포트 6543)를 확인하세요.';
+  return '데이터베이스 연결 설정(DATABASE_URL)을 확인하세요.';
+}
+
+/** 실데이터 DB 접속 실패 시: 데모 데이터로 바꿔치기하지 않고 점검 안내만 표시 */
+function DbErrorPage({ message }: { message: string }) {
+  return (
+    <html lang="ko" className="dark">
+      <body className="min-h-screen bg-bg font-sans text-fg antialiased">
+        <main className="mx-auto max-w-xl px-4 py-20">
+          <p className="text-2xl font-black">
+            GAME<span className="text-primary"> FIT</span>
+          </p>
+          <h1 className="mt-6 text-xl font-bold">가격 데이터베이스에 연결하지 못했습니다</h1>
+          <p className="mt-2 text-muted">잠시 후 다시 시도해 주세요. 운영자라면 아래 안내를 확인하세요.</p>
+          <p className="mt-6 rounded-lg border border-danger/40 bg-danger-soft/50 p-4 text-sm">{dbHint(message)}</p>
+          <p className="mt-3 text-xs text-subtle">상세 상태: /api/health</p>
+        </main>
+      </body>
+    </html>
+  );
+}
+
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const status = await getStatus();
+  let status: Awaited<ReturnType<typeof getStatus>>;
+  let w: Awaited<ReturnType<typeof getWorld>>;
+  let index: Awaited<ReturnType<typeof getGameIndex>>;
+  let alertSources: Awaited<ReturnType<typeof getAlertSources>>;
+  try {
+    status = await getStatus();
+    w = await getWorld();
+    [index, alertSources] = await Promise.all([getGameIndex(), getAlertSources()]);
+  } catch (e) {
+    console.error('[layout] 데이터 로드 실패', e);
+    return <DbErrorPage message={(e as Error).message ?? ''} />;
+  }
   const iso = status.today;
-  const w = await getWorld();
-  const [index, alertSources] = await Promise.all([getGameIndex(), getAlertSources()]);
   return (
     <html lang="ko" className="dark" suppressHydrationWarning>
       <head>
