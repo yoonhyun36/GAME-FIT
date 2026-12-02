@@ -76,9 +76,15 @@ export async function loadLiveWorld(sql: postgres.Sql, now = new Date()): Promis
   const sourceRows = await step('data_sources', sql`select id, name, permission_status, enabled, conditions, allow_republish from data_sources order by id`);
   const storeRows = await step('stores', sql`select id, name, data_source_id, is_kr_storefront from stores where enabled order by sort_order`);
   const baseMaps = mapRows.filter((m) => m.product_type === 'base' && (m.price_type ?? 'local') === 'local');
+  // 매개변수 목록(IN $1..$n) 대신 조인으로 조회 (Supabase 트랜잭션 풀러에서 멈춤 현상 회피)
   const histRows = baseMaps.length
-    ? await step('price_history', sql`select mapping_id, observed_at, base_price, final_price, is_available from price_history
-        where price_type = 'local' and mapping_id in ${sql(baseMaps.map((m) => m.id))} order by mapping_id, observed_at`)
+    ? await step(
+        'price_history',
+        sql`select ph.mapping_id, ph.observed_at, ph.base_price, ph.final_price, ph.is_available
+          from price_history ph join game_store_mapping m on m.id = ph.mapping_id
+          where ph.price_type = 'local' and m.active and m.product_type = 'base'
+          order by ph.mapping_id, ph.observed_at`,
+      )
     : [];
   const histByMap = new Map<number, HistPoint[]>();
   for (const h of histRows) {
