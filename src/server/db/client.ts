@@ -18,8 +18,9 @@ export function getDb(): postgres.Sql {
     const sslMode = process.env.DATABASE_SSL ?? (local ? 'disable' : 'require');
     client = postgres(url, {
       prepare: false,
-      max: Number(process.env.DATABASE_POOL_MAX ?? 3),
+      max: Number(process.env.DATABASE_POOL_MAX ?? 1),
       idle_timeout: 20,
+      max_lifetime: 60 * 5,
       connect_timeout: 10,
       ssl: sslMode === 'disable' ? false : 'require',
       onnotice: () => undefined,

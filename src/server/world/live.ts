@@ -44,27 +44,41 @@ function dailyFromPoints(points: HistPoint[], from: DayNum, to: DayNum) {
   return { price, base };
 }
 
+/** 쿼리가 응답 없이 멈추면 무한 로딩 대신 어느 단계인지 알려주는 오류로 바꾼다 */
+async function step<T>(label: string, q: Promise<T>, ms = Number(process.env.DB_QUERY_TIMEOUT_MS ?? 15000)): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      q,
+      new Promise<never>((_, rej) => {
+        timer = setTimeout(() => rej(new Error(`DB 쿼리 시간 초과 (${label}, ${ms / 1000}초)`)), ms);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 export async function loadLiveWorld(sql: postgres.Sql, now = new Date()): Promise<World> {
   const today = kstDay(now);
-  const settingsRows = await sql`select key, value from app_settings`;
+  const settingsRows = await step('app_settings', sql`select key, value from app_settings`);
   const setting = (k: string, d: number) => Number(settingsRows.find((r) => r.key === k)?.value ?? d);
   const intervalHours = setting('collection_interval_hours', 3);
   const minHistoryDays = Number(process.env.PREDICTION_MIN_HISTORY_DAYS ?? setting('min_history_days_for_prediction', 90));
 
-  const [gamesRows, mapRows, eventRows, sourceRows, storeRows] = await Promise.all([
-    sql`select * from games where active order by title_ko`,
-    sql`select m.id, m.game_id, m.store_id, m.external_id, m.product_type, m.product_name, m.url, m.contents,
+  // 서버리스 + 트랜잭션 풀러 환경에서 연결을 하나만 쓰도록 순차 실행
+  const gamesRows = await step('games', sql`select * from games where active order by title_ko`);
+  const mapRows = await step('game_store_mapping', sql`select m.id, m.game_id, m.store_id, m.external_id, m.product_type, m.product_name, m.url, m.contents,
           cp.price_type, cp.currency, cp.base_price, cp.final_price, cp.discount_pct, cp.is_available, cp.discount_started_at,
           cp.discount_ends_at, cp.fetched_at, cp.source_id, cp.original_currency, cp.fx_rate
-        from game_store_mapping m left join current_prices cp on cp.mapping_id = m.id where m.active`,
-    sql`select * from discount_events where kind in ('official_sale','publisher_sale') or (kind = 'detected_discount' and starts_at > now() - interval '800 days')`,
-    sql`select id, name, permission_status, enabled, conditions, allow_republish from data_sources order by id`,
-    sql`select id, name, data_source_id, is_kr_storefront from stores where enabled order by sort_order`,
-  ]);
+        from game_store_mapping m left join current_prices cp on cp.mapping_id = m.id where m.active`);
+  const eventRows = await step('discount_events', sql`select * from discount_events where kind in ('official_sale','publisher_sale') or (kind = 'detected_discount' and starts_at > now() - interval '800 days')`);
+  const sourceRows = await step('data_sources', sql`select id, name, permission_status, enabled, conditions, allow_republish from data_sources order by id`);
+  const storeRows = await step('stores', sql`select id, name, data_source_id, is_kr_storefront from stores where enabled order by sort_order`);
   const baseMaps = mapRows.filter((m) => m.product_type === 'base' && (m.price_type ?? 'local') === 'local');
   const histRows = baseMaps.length
-    ? await sql`select mapping_id, observed_at, base_price, final_price, is_available from price_history
-        where price_type = 'local' and mapping_id in ${sql(baseMaps.map((m) => m.id))} order by mapping_id, observed_at`
+    ? await step('price_history', sql`select mapping_id, observed_at, base_price, final_price, is_available from price_history
+        where price_type = 'local' and mapping_id in ${sql(baseMaps.map((m) => m.id))} order by mapping_id, observed_at`)
     : [];
   const histByMap = new Map<number, HistPoint[]>();
   for (const h of histRows) {

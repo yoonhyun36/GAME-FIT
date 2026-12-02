@@ -28,6 +28,7 @@ function dbHint(msg: string) {
   if (/password authentication failed/i.test(msg)) return 'DATABASE_URL 의 비밀번호가 Supabase 데이터베이스 비밀번호와 다릅니다. [YOUR-PASSWORD] 자리를 실제 비밀번호로 바꿨는지, 비밀번호를 재설정했다면 새 값으로 바꿨는지 확인하세요.';
   if (/Tenant or user not found/i.test(msg)) return 'DATABASE_URL 의 사용자 이름이 올바르지 않습니다. Supabase Connect 화면의 Transaction pooler 주소를 그대로 복사하세요 (사용자 이름이 postgres.프로젝트ID 형식).';
   if (/does not exist/i.test(msg)) return '데이터베이스 테이블이 없습니다. supabase/migrations 의 SQL 3개를 순서대로 실행했는지 확인하세요.';
+  if (/시간 초과/.test(msg)) return `데이터베이스가 제때 응답하지 않았습니다 (${msg}). 잠시 후 새로고침해 주세요. 계속되면 Supabase 프로젝트가 일시정지(Paused) 상태인지 확인하세요.`;
   if (/ENOTFOUND|getaddrinfo|ECONNREFUSED|timeout/i.test(msg)) return '데이터베이스 주소에 접속할 수 없습니다. 연결 주소(호스트·포트 6543)를 확인하세요.';
   return '데이터베이스 연결 설정(DATABASE_URL)을 확인하세요.';
 }
