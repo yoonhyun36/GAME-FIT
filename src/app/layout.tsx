@@ -7,6 +7,7 @@ import { Footer } from '@/components/layout/Footer';
 import { DemoBanner } from '@/components/layout/DemoBanner';
 import { getAlertSources, getGameIndex, getStatus } from '@/server/repository';
 import { ModeProvider } from '@/components/providers/ModeProvider';
+import { ChunkReload } from '@/components/providers/ChunkReload';
 import { getWorld } from '@/server/world';
 
 export const dynamic = 'force-dynamic';
@@ -72,6 +73,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className="min-h-screen font-sans antialiased">
+        <ChunkReload />
         <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-primary focus:px-3 focus:py-2 focus:text-white">
           본문으로 건너뛰기
         </a>

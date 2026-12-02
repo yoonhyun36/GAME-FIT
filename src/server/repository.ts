@@ -1,4 +1,5 @@
 import 'server-only';
+import { unstable_cache } from 'next/cache';
 import type {
   BacktestReport,
   ConfidenceView,
@@ -92,9 +93,19 @@ export async function getBacktest(): Promise<BacktestReport> {
 }
 
 /** 실데이터 모드에서 참고용으로 보여주는 '가상 데이터' 검증 결과 (실성능과 분리 표시) */
+// 가상 데이터 백테스트는 계산이 무거워(약 8초) 서버 인스턴스마다 다시 계산하면 페이지가 느려지거나 시간 제한에 걸린다.
+// 하루 한 번만 계산해 Vercel 공용 데이터 캐시에 보관한다.
+const demoRefCached = unstable_cache(async (iso: string) => runBacktest(demoWorld(toDay(iso))), ['demo-ref-backtest-v1'], { revalidate: 86400 });
+
 export async function getDemoReferenceBacktest(): Promise<BacktestReport> {
-  const w = demoWorld(toDay(todayIso()));
-  return memo(w, 'backtest', () => runBacktest(w));
+  const iso = todayIso();
+  try {
+    return await demoRefCached(iso);
+  } catch {
+    // Next.js 요청 밖(테스트·스크립트)에서는 캐시를 쓸 수 없으므로 직접 계산
+    const w = demoWorld(toDay(iso));
+    return memo(w, 'backtest', () => runBacktest(w));
+  }
 }
 
 function activeModel(w: World): ModelId {
