@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { RotateCcw, SlidersHorizontal, X } from 'lucide-react';
 import type { GameSummary, StoreId } from '@/lib/types';
 import { applyFilters, DEFAULT_FILTERS, filtersToQuery, SORT_LABEL, type ExploreFilters, type SortKey } from '@/lib/filters';
-import { STORES, STORE_ORDER } from '@/lib/stores';
+import { STORES } from '@/lib/stores';
+import { useStoreOrder } from '@/components/providers/ModeProvider';
 import { GameRow } from '@/components/game/GameRow';
 import { Checkbox, Field, Input, Select } from '@/components/ui/inputs';
 import { Button } from '@/components/ui/button';
@@ -16,6 +17,7 @@ import { cn } from '@/lib/cn';
 const PAGE = 20;
 
 export function ExploreClient({ games, initial }: { games: GameSummary[]; initial: ExploreFilters }) {
+  const storeOrder = useStoreOrder();
   const [f, setF] = useState<ExploreFilters>(initial);
   const [horizon, setHorizon] = useState(30);
   const [shown, setShown] = useState(PAGE);
@@ -65,14 +67,16 @@ export function ExploreClient({ games, initial }: { games: GameSummary[]; initia
           ))}
         </div>
       </div>
-      <div>
-        <p className="label mb-2">판매 플랫폼</p>
-        <div className="grid grid-cols-2 gap-1">
-          {STORE_ORDER.map((s) => (
-            <Checkbox key={s} className="text-xs" checked={f.stores.includes(s)} onChange={() => set('stores', toggleArr<StoreId>(f.stores, s))} label={STORES[s].name} />
-          ))}
+      {storeOrder.length > 1 && (
+        <div>
+          <p className="label mb-2">판매 플랫폼</p>
+          <div className="grid grid-cols-2 gap-1">
+            {storeOrder.map((s) => (
+              <Checkbox key={s} className="text-xs" checked={f.stores.includes(s)} onChange={() => set('stores', toggleArr<StoreId>(f.stores, s))} label={STORES[s].name} />
+            ))}
+          </div>
         </div>
-      </div>
+      )}
       <Field label="개발사">
         <Select value={f.developer} onChange={(e) => set('developer', e.target.value)}>
           <option value="">전체</option>

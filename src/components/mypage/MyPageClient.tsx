@@ -9,6 +9,7 @@ import { useApp, type Purchase } from '@/components/providers/AppStore';
 import { horizonFor } from '@/lib/recommend';
 import { axisWon, krw } from '@/lib/format';
 import { STORES, STORE_ORDER } from '@/lib/stores';
+import { useStoreOrder } from '@/components/providers/ModeProvider';
 import { useChartColors } from '@/lib/chart';
 import { Button, LinkButton } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/ui/inputs';
@@ -18,6 +19,7 @@ import { StatTile } from '@/components/ui/section';
 import { cn } from '@/lib/cn';
 
 export function MyPageClient({ games, today, genres }: { games: GameSummary[]; today: string; genres: string[] }) {
+  const storeOrder = useStoreOrder();
   const { state, hydrated, update, setSettings, reset } = useApp();
   const c = useChartColors();
   const byId = useMemo(() => new Map(games.map((g) => [g.id, g])), [games]);
@@ -122,20 +124,22 @@ export function MyPageClient({ games, today, genres }: { games: GameSummary[]; t
               })}
             </div>
           </div>
-          <div>
-            <p className="label mb-2">선호 판매처</p>
-            <div className="flex flex-wrap gap-1.5">
-              {STORE_ORDER.map((st) => {
-                const on = s.preferredStores.includes(st);
-                return (
-                  <button key={st} type="button" aria-pressed={on} onClick={() => { setSettings({ preferredStores: on ? s.preferredStores.filter((x) => x !== st) : [...s.preferredStores, st] }); update((x) => ({ ...x, optimizer: { ...x.optimizer, stores: on ? x.optimizer.stores.filter((y) => y !== st) : [...new Set([...x.optimizer.stores, st])] } })); }} className={cn('focus-ring rounded-full border px-2.5 py-1 text-xs', on ? 'border-primary bg-primary-soft text-primary' : 'border-border text-muted')}>
-                    {STORES[st].name}
-                  </button>
-                );
-              })}
+          {storeOrder.length > 1 && (
+            <div>
+              <p className="label mb-2">선호 판매처</p>
+              <div className="flex flex-wrap gap-1.5">
+                {storeOrder.map((st) => {
+                  const on = s.preferredStores.includes(st);
+                  return (
+                    <button key={st} type="button" aria-pressed={on} onClick={() => { setSettings({ preferredStores: on ? s.preferredStores.filter((x) => x !== st) : [...s.preferredStores, st] }); update((x) => ({ ...x, optimizer: { ...x.optimizer, stores: on ? x.optimizer.stores.filter((y) => y !== st) : [...new Set([...x.optimizer.stores, st])] } })); }} className={cn('focus-ring rounded-full border px-2.5 py-1 text-xs', on ? 'border-primary bg-primary-soft text-primary' : 'border-border text-muted')}>
+                      {STORES[st].name}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="mt-1 text-[11px] text-subtle">구매 최적화의 선호 판매처에도 반영됩니다.</p>
             </div>
-            <p className="mt-1 text-[11px] text-subtle">구매 최적화의 선호 판매처에도 반영됩니다.</p>
-          </div>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-3 text-sm">
             <span>알림 설정 · 웹 알림 {s.channels.web ? '켜짐' : '꺼짐'}</span>
             <LinkButton href="/alerts" size="sm" variant="secondary">알림 설정 열기</LinkButton>

@@ -10,7 +10,7 @@ function b64url(buf: ArrayBuffer) {
   return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-async function sign(secret: string, data: string) {
+export async function sign(secret: string, data: string) {
   const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   return b64url(await crypto.subtle.sign('HMAC', key, enc.encode(data)));
 }
@@ -28,9 +28,12 @@ export async function verifyAdminToken(secret: string | undefined, token: string
   if (parts.length !== 3 || parts[0] !== 'v1') return false;
   const exp = Number(parts[1]);
   if (!Number.isFinite(exp) || exp * 1000 < Date.now()) return false;
-  const expected = await sign(secret, `${parts[0]}.${parts[1]}`);
-  if (expected.length !== parts[2].length) return false;
+  return constantEq(await sign(secret, `${parts[0]}.${parts[1]}`), parts[2]);
+}
+
+export function constantEq(a: string, b: string) {
+  if (a.length !== b.length) return false;
   let diff = 0;
-  for (let i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ parts[2].charCodeAt(i);
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return diff === 0;
 }

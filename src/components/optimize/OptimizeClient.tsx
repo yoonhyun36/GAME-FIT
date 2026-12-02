@@ -8,7 +8,8 @@ import { useApp, type OptimizerState } from '@/components/providers/AppStore';
 import { optimizePlan, type PlanItem } from '@/lib/optimizer';
 import { krw, prob } from '@/lib/format';
 import { formatKDate, formatRange } from '@/lib/date';
-import { STORES, STORE_ORDER } from '@/lib/stores';
+import { STORES } from '@/lib/stores';
+import { useStoreOrder } from '@/components/providers/ModeProvider';
 import { Tabs, Segmented } from '@/components/ui/segmented';
 import { Field, Input, Select, Switch } from '@/components/ui/inputs';
 import { Button, LinkButton } from '@/components/ui/button';
@@ -52,6 +53,7 @@ export function OptimizeClient({ games, today }: { games: GameSummary[]; today: 
 }
 
 function PlanTab({ games, today }: { games: GameSummary[]; today: string }) {
+  const storeOrder = useStoreOrder();
   const { state, hydrated, update } = useApp();
   const opt = state.optimizer;
   const set = (patch: Partial<OptimizerState>) => update((s) => ({ ...s, optimizer: { ...s.optimizer, ...patch } }));
@@ -175,25 +177,27 @@ function PlanTab({ games, today }: { games: GameSummary[]; today: string }) {
           <Field label="구매 희망 기간 (최대 대기)">
             <Segmented size="sm" ariaLabel="구매 희망 기간" value={opt.horizon} onChange={(v) => set({ horizon: v })} options={[7, 30, 60, 90].map((d) => ({ value: d, label: `${d}일` }))} />
           </Field>
-          <div>
-            <p className="label mb-2">선호 판매처 (미선택 시 전체 공식 판매처)</p>
-            <div className="flex flex-wrap gap-1.5">
-              {STORE_ORDER.map((s) => {
-                const on = opt.stores.includes(s);
-                return (
-                  <button
-                    key={s}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => set({ stores: on ? opt.stores.filter((x) => x !== s) : [...opt.stores, s] })}
-                    className={cn('focus-ring rounded-full border px-2.5 py-1 text-xs', on ? 'border-primary bg-primary-soft text-primary' : 'border-border text-muted')}
-                  >
-                    {STORES[s].name}
-                  </button>
-                );
-              })}
+          {storeOrder.length > 1 && (
+            <div>
+              <p className="label mb-2">선호 판매처 (미선택 시 전체 공식 판매처)</p>
+              <div className="flex flex-wrap gap-1.5">
+                {storeOrder.map((s) => {
+                  const on = opt.stores.includes(s);
+                  return (
+                    <button
+                      key={s}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => set({ stores: on ? opt.stores.filter((x) => x !== s) : [...opt.stores, s] })}
+                      className={cn('focus-ring rounded-full border px-2.5 py-1 text-xs', on ? 'border-primary bg-primary-soft text-primary' : 'border-border text-muted')}
+                    >
+                      {STORES[s].name}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          )}
           <div className="flex items-start justify-between gap-3 rounded-lg border border-border p-3">
             <div>
               <p className="text-sm font-medium">보수적 예산 계산</p>

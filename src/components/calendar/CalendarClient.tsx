@@ -6,12 +6,12 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { GameSummary, SaleEventView, StoreId } from '@/lib/types';
 import { useApp } from '@/components/providers/AppStore';
 import { addDays, formatRange, fromDay, toDay, weekday, ymd } from '@/lib/date';
-import { STORES, STORE_ORDER } from '@/lib/stores';
+import { STORES } from '@/lib/stores';
 import { Button } from '@/components/ui/button';
 import { Checkbox, Select } from '@/components/ui/inputs';
 import { ComingSoon } from '@/components/ui/states';
 import { cn } from '@/lib/cn';
-import { useDataMode } from '@/components/providers/ModeProvider';
+import { useDataMode, useStoreOrder } from '@/components/providers/ModeProvider';
 
 type Kind = 'platform' | 'publisher' | 'detected' | 'game' | 'anniversary' | 'release' | 'dlc';
 
@@ -60,6 +60,7 @@ export function CalendarClient({
   releases: { gameId: string; title: string; date: string; kind: 'release' | 'dlc'; name: string }[];
   today: string;
 }) {
+  const storeOrder = useStoreOrder();
   const { state, hydrated } = useApp();
   const [ym, setYm] = useState<[number, number]>([Number(today.slice(0, 4)), Number(today.slice(5, 7))]);
   const [kinds, setKinds] = useState<Kind[]>(['platform', 'publisher', 'detected', 'game', 'anniversary', 'release', 'dlc']);
@@ -176,19 +177,21 @@ export function CalendarClient({
           </Select>
           <p className="text-[11px] text-subtle">관심 게임을 고르면 해당 게임의 판매처 행사·퍼블리셔 행사만 표시합니다.</p>
         </div>
-        <div className="card p-4">
-          <p className="mb-2 font-semibold">플랫폼</p>
-          <div className="flex flex-wrap gap-1.5">
-            {STORE_ORDER.map((s) => {
-              const on = stores.includes(s);
-              return (
-                <button key={s} type="button" aria-pressed={on} onClick={() => setStores((l) => (on ? l.filter((x) => x !== s) : [...l, s]))} className={cn('focus-ring rounded-full border px-2.5 py-1 text-xs', on ? 'border-primary bg-primary-soft text-primary' : 'border-border text-muted')}>
-                  {STORES[s].name}
-                </button>
-              );
-            })}
+        {storeOrder.length > 1 && (
+          <div className="card p-4">
+            <p className="mb-2 font-semibold">플랫폼</p>
+            <div className="flex flex-wrap gap-1.5">
+              {storeOrder.map((s) => {
+                const on = stores.includes(s);
+                return (
+                  <button key={s} type="button" aria-pressed={on} onClick={() => setStores((l) => (on ? l.filter((x) => x !== s) : [...l, s]))} className={cn('focus-ring rounded-full border px-2.5 py-1 text-xs', on ? 'border-primary bg-primary-soft text-primary' : 'border-border text-muted')}>
+                    {STORES[s].name}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
+        )}
         <div className="card space-y-2 p-4 text-xs text-muted">
           <p className="font-semibold text-fg">범례</p>
           <p className="flex items-center gap-2"><span className="h-3 w-6 rounded border border-info/60 bg-info-soft" /> 확정·진행 중인 일정 (실선)</p>

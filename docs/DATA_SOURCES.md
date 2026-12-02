@@ -4,8 +4,8 @@ GAME FIT 은 아래 판단에 따라 **허용된 출처에서만** 자동 수집
 
 | 제공처 | 공식 출처 | 확인한 조건 | 현재 처리 |
 |---|---|---|---|
-| Steam 스토어 API (appdetails, packagedetails, appreviews) | Valve 공식 문서 없음. 일반 약관: https://store.steampowered.com/subscriber_agreement/ | 공개 문서·별도 약관이 없는 스토어 내부 엔드포인트. 커뮤니티 보고상 약 200회/5분 제한 | **수집 중** (조건부 허용으로 분류). 저빈도·묶음 호출, 캐시, 출처 표기. 상업적 이용은 법률 검토 필요 |
-| Steam Web API | https://steamcommunity.com/dev/apiterms · https://partner.steamgames.com/doc/webapi_overview | 일 100,000회 제한, 최종 이용자의 개인적 이용 목적의 데이터 제공 | **수집 중** (동시 접속자, 키 불필요) |
+| Steam 스토어 API (appdetails, packagedetails) | Valve 공식 문서 없음. 일반 약관: https://store.steampowered.com/subscriber_agreement/ | 공개 문서·별도 약관이 없는 스토어 내부 엔드포인트. 커뮤니티 보고상 약 200회/5분 제한 | **수집 중** (조건부 허용으로 분류). 저빈도·묶음 호출, 캐시, 출처 표기. 상업적 이용은 법률 검토 필요 |
+| Steam Web API | https://steamcommunity.com/dev/apiterms · https://partner.steamgames.com/doc/webapi_overview | 일 100,000회 제한, 최종 이용자의 개인적 이용 목적의 데이터 제공 | **수집 중** (동시 접속자, `IStoreBrowseService/GetItems` 평가 요약·할인 종료 시각 — 키 불필요). 이용자 Steam 연동: 공식 로그인(OpenID)·찜 목록(`IWishlistService`)·보유 게임(`IPlayerService`, 키 필요) — 이용자 본인이 로그인한 경우만, 서버 저장 없음 |
 | IsThereAnyDeal API | https://docs.isthereanydeal.com/ | 공개 앱이면 상업적 이용 가능, 데이터·제휴 링크 변경 금지, **ITAD와 경쟁하는 앱 금지** | **수집 안 함** — 가격 비교 서비스라 사전 허가 필요 (api@isthereanydeal.com). 연결 모듈 구현됨 (`src/server/collectors/gated.ts`) |
 | GG.deals API | https://gg.deals/api/ · https://gg.deals/terms/ | 무료는 비상업·취미·오픈소스 전용, 출처 표기·링크 필수, 상업적 이용은 별도 계약 | **수집 안 함** — 계약 필요 |
 | CheapShark API | https://apidocs.cheapshark.com/ | 무료, CheapShark 링크 사용 의무, 자체 제휴 링크 사용 시 이용 불가, 캐시 구축용 자동 대량 수집은 차단 대상 | **수집 안 함** — 주기 수집 방식과 맞지 않음 |

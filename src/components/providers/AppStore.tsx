@@ -32,7 +32,7 @@ export interface WishItem {
   addedPrice: number;
   targetPrice?: number;
   alerts: AlertPrefs;
-  source?: 'manual' | 'steam-demo';
+  source?: 'manual' | 'steam-demo' | 'steam';
 }
 
 export interface Settings {

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type postgres from 'postgres';
 import { getDb } from '../db/client';
 import type { CallStats } from '../collectors/http';
-import { multiplayerFrom, steamCurrentPlayers, steamMeta, steamPackage, steamPrices, steamReviews } from '../collectors/steam';
+import { matchDiscountEnd, multiplayerFrom, steamCurrentPlayers, steamMeta, steamPackage, steamPrices, steamStoreItems } from '../collectors/steam';
 import { fetchKrwRates } from '../collectors/fx';
 
 /**
@@ -13,14 +13,15 @@ import { fetchKrwRates } from '../collectors/fx';
  * - 출처별 권한: data_sources.enabled·allow_collect·allow_store 가 모두 true 일 때만 실행
  * - 가격 이력: 값이 바뀐 시점에만 price_history 에 추가 (중복 방지)
  * - 할인 감지: 할인 시작/종료를 수집 시점 기준으로 discount_events 에 기록 (종료 시각은 '추정')
+ * - 평가·할인 종료일: Steam 공식 Web API(IStoreBrowseService/GetItems)로 평가 비율과 할인 종료 시각을 함께 받는다.
  * - 작업량 제한: 한 번 실행에 처리하는 메타데이터·리뷰·에디션 건수를 제한해 함수 시간 제한 안에 끝낸다.
  */
 
 export type Job = 'prices' | 'editions' | 'metadata' | 'reviews' | 'players' | 'fx' | 'predictions' | 'resolve';
 export const ALL_JOBS: Job[] = ['prices', 'metadata', 'editions', 'reviews', 'players', 'fx', 'predictions', 'resolve'];
-const DUE_HOURS: Record<Job, number> = { prices: 0, metadata: 0, editions: 20, reviews: 20, players: 20, fx: 20, predictions: 20, resolve: 20 };
+const DUE_HOURS: Record<Job, number> = { prices: 0, metadata: 0, editions: 20, reviews: 0, players: 20, fx: 20, predictions: 20, resolve: 20 };
 const JOB_SOURCE: Record<Job, string | null> = {
-  prices: 'steam_store', editions: 'steam_store', metadata: 'steam_store', reviews: 'steam_store', players: 'steam_webapi', fx: 'frankfurter', predictions: null, resolve: null,
+  prices: 'steam_store', editions: 'steam_store', metadata: 'steam_store', reviews: 'steam_webapi', players: 'steam_webapi', fx: 'frankfurter', predictions: null, resolve: null,
 };
 
 export interface JobReport {
@@ -131,6 +132,7 @@ export async function applyPrice(
     on conflict (mapping_id) do update set
       currency = excluded.currency, price_type = excluded.price_type, base_price = excluded.base_price, final_price = excluded.final_price,
       discount_pct = excluded.discount_pct, discount_started_at = excluded.discount_started_at, is_available = excluded.is_available,
+      discount_ends_at = case when excluded.discount_pct > 0 and excluded.is_available and current_prices.discount_pct = excluded.discount_pct then current_prices.discount_ends_at else null end,
       source_id = excluded.source_id, fetched_at = excluded.fetched_at,
       changed_at = case when ${changed} then excluded.changed_at else current_prices.changed_at end`;
   if (changed) {
@@ -260,24 +262,54 @@ const JOBS: Record<Job, (c: JobCtx) => Promise<void>> = {
     }
   },
 
+  /** 평가 비율 + 할인 종료 시각 (Steam 공식 Web API, 앱 50개당 호출 1회 — 매 수집마다 실행) */
   async reviews(c) {
     const rows = await c.sql`
-      select g.id, m.external_id from games g join game_store_mapping m on m.game_id = g.id and m.store_id = 'steam' and m.product_type = 'base'
-      where g.active ${c.gameIds?.length ? c.sql`and g.id in ${c.sql(c.gameIds)}` : c.sql``}
-      ${c.force ? c.sql`` : c.sql`and (g.stats_updated_at is null or g.stats_updated_at < now() - interval '20 hours')`}
-      order by g.stats_updated_at nulls first limit ${c.limit(20)}`;
-    c.counts.total = rows.length;
+      select m.id, m.game_id, m.external_id, m.product_type, b.external_id as base_appid,
+        cp.final_price, cp.discount_pct, cp.is_available, cp.discount_ends_at
+      from game_store_mapping m
+      join games g on g.id = m.game_id and g.active
+      join game_store_mapping b on b.game_id = m.game_id and b.store_id = 'steam' and b.product_type = 'base'
+      left join current_prices cp on cp.mapping_id = m.id
+      where m.store_id = 'steam' and m.active
+      ${c.gameIds?.length ? c.sql`and m.game_id in ${c.sql(c.gameIds)}` : c.sql``}`;
+    const appids = [...new Set(rows.map((r) => String(r.base_appid)))];
+    c.counts.total = appids.length;
+    if (!appids.length) return;
+    const items = await steamStoreItems(appids, c.stats);
+    const done = new Set<string>();
     for (const r of rows) {
-      try {
-        const rv = await steamReviews(r.external_id, c.stats);
-        if (!rv) throw new Error('리뷰 요약 없음');
-        await c.sql`update games set review_total = ${rv.total}, review_positive = ${rv.positive}, review_score_desc = ${rv.desc}, stats_updated_at = now() where id = ${r.id}`;
-        c.counts.ok++;
-      } catch (e) {
-        // 리뷰 API가 막혀도 다음 실행까지 재시도하지 않도록 갱신 시각만 기록 (추천 수는 메타데이터에서 확보)
-        await c.sql`update games set stats_updated_at = now() where id = ${r.id}`;
+      const it = items.get(String(r.base_appid));
+      if (!it) continue;
+      if (r.product_type === 'base' && !done.has(r.game_id)) {
+        done.add(r.game_id);
+        if (it.reviews) {
+          await c.sql`update games set review_total = ${it.reviews.total}, review_positive = ${Math.round((it.reviews.total * it.reviews.percentPositive) / 100)},
+            review_score_desc = ${it.reviews.label}, stats_updated_at = now() where id = ${r.game_id}`;
+        } else {
+          await c.sql`update games set stats_updated_at = now() where id = ${r.game_id}`;
+        }
+      }
+      if (r.final_price === null || r.final_price === undefined) continue;
+      const onSale = (r.discount_pct ?? 0) > 0 && r.is_available;
+      const ends = onSale
+        ? matchDiscountEnd(it, {
+            packageId: r.product_type === 'base' ? undefined : String(r.external_id).replace('sub:', ''),
+            final: r.final_price,
+            discount: r.discount_pct,
+          })
+        : null;
+      const prev = r.discount_ends_at ? new Date(r.discount_ends_at).toISOString() : null;
+      if (prev !== ends) {
+        await c.sql`update current_prices set discount_ends_at = ${ends} where mapping_id = ${r.id}`;
+        c.counts.changed++;
+      }
+    }
+    for (const a of appids) {
+      if (items.has(a)) c.counts.ok++;
+      else {
         c.counts.failed++;
-        c.errors.push(`${r.id}: ${(e as Error).message}`);
+        c.errors.push(`app ${a}: Steam 응답에 없음`);
       }
     }
   },

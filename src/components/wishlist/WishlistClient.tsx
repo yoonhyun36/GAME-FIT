@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Download, Heart, Link2, Trash2 } from 'lucide-react';
+import { Heart, Trash2 } from 'lucide-react';
 import type { GameSummary } from '@/lib/types';
 import { DEFAULT_ALERTS, useApp } from '@/components/providers/AppStore';
 import { horizonFor } from '@/lib/recommend';
@@ -11,22 +11,21 @@ import { formatRange } from '@/lib/date';
 import { Button, LinkButton } from '@/components/ui/button';
 import { Input, Select } from '@/components/ui/inputs';
 import { Segmented } from '@/components/ui/segmented';
-import { ComingSoon, EmptyState, Skeleton } from '@/components/ui/states';
+import { EmptyState, Skeleton } from '@/components/ui/states';
 import { StatTile } from '@/components/ui/section';
 import { GameCover } from '@/components/game/GameCover';
 import { DiscountBadge } from '@/components/game/Price';
 import { RecBadge } from '@/components/game/RecBadge';
 import { DataTag } from '@/components/game/DataTag';
+import { SteamConnect } from './SteamConnect';
 import { cn } from '@/lib/cn';
-
-const STEAM_DEMO_IDS = ['baldurs-gate-3', 'hollow-knight-silksong', 'monster-hunter-wilds', 'ghost-of-tsushima', 'lies-of-p'];
 
 export function WishlistClient({ games, today }: { games: GameSummary[]; today: string }) {
   const { state, hydrated, update, toggleWish, patchWish } = useApp();
   const byId = useMemo(() => new Map(games.map((g) => [g.id, g])), [games]);
+  const priceMap = useMemo(() => new Map(games.map((g) => [g.id, g.currentPrice])), [games]);
   const [h, setH] = useState(30);
   const [adding, setAdding] = useState('');
-  const [imported, setImported] = useState<number | null>(null);
   useEffect(() => {
     if (hydrated && [7, 30, 60, 90].includes(state.settings.maxWait)) setH(state.settings.maxWait);
   }, [hydrated, state.settings.maxWait]);
@@ -61,24 +60,10 @@ export function WishlistClient({ games, today }: { games: GameSummary[]; today: 
   const sumPred = items.reduce((a, x) => a + x.p.expectedMin, 0);
   const reached = items.filter((x) => x.w.targetPrice && x.g.currentPrice <= x.w.targetPrice).length;
 
-  const importDemo = () => {
-    let n = 0;
-    update((s) => {
-      const list = [...s.wishlist];
-      for (const id of STEAM_DEMO_IDS) {
-        if (list.some((w) => w.id === id) || !byId.has(id)) continue;
-        list.push({ id, addedAt: today, addedPrice: byId.get(id)!.currentPrice, alerts: { ...DEFAULT_ALERTS }, source: 'steam-demo' });
-        n++;
-      }
-      return { ...s, wishlist: list };
-    });
-    setImported(n);
-  };
-
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="card p-4 lg:col-span-2">
+      <div className="grid gap-4">
+        <div className="card p-4">
           <p className="mb-2 font-semibold">게임 직접 등록</p>
           <div className="flex gap-2">
             <Select aria-label="추가할 게임" value={adding} onChange={(e) => setAdding(e.target.value)}>
@@ -94,21 +79,7 @@ export function WishlistClient({ games, today }: { games: GameSummary[]; today: 
             </Button>
           </div>
         </div>
-        <div className="card p-4">
-          <p className="mb-1 flex items-center gap-1.5 font-semibold">
-            <Link2 size={15} /> Steam 위시리스트 연동
-          </p>
-          <div className="flex gap-2">
-            <Input disabled placeholder="Steam 프로필 URL (준비 중)" aria-label="Steam 프로필 URL" className="h-9" />
-            <Button size="sm" variant="secondary" onClick={importDemo} title="실제 Steam 계정과 연결되지 않습니다">
-              <Download size={14} /> 데모 연동
-            </Button>
-          </div>
-          <p className="mt-2 text-[11px] text-subtle">
-            <b className="text-warning">데모 연동</b>은 실제 Steam 계정에 접속하지 않고 미리 정한 예시 게임 5개를 추가합니다. 실제 연동은 준비 중입니다.
-          </p>
-          {imported !== null && <p className="mt-1 text-xs text-success">데모 예시 게임 {imported}개를 추가했습니다.</p>}
-        </div>
+        <SteamConnect today={today} prices={priceMap} />
       </div>
 
       {items.length === 0 ? (
@@ -158,7 +129,7 @@ export function WishlistClient({ games, today }: { games: GameSummary[]; today: 
                           <span className="min-w-0">
                             <span className="block max-w-[200px] truncate font-medium">{g.title}</span>
                             <span className="text-[11px] text-subtle">
-                              {w.source === 'steam-demo' ? '데모 연동으로 추가' : `${w.addedAt} 추가`} · 추가 시 {krw(w.addedPrice)}
+                              {w.source === 'steam-demo' ? '데모 연동으로 추가' : w.source === 'steam' ? `${w.addedAt} Steam 찜에서 추가` : `${w.addedAt} 추가`} · 추가 시 {krw(w.addedPrice)}
                             </span>
                           </span>
                         </Link>
@@ -212,7 +183,6 @@ export function WishlistClient({ games, today }: { games: GameSummary[]; today: 
           <p className="text-xs text-subtle">위시리스트·희망 가격은 이 브라우저에 저장됩니다 (새로고침 후에도 유지). 구매 시점 추천은 30일 기준입니다.</p>
         </>
       )}
-      <ComingSoon title="Steam 게임 라이브러리 연동" description="보유 게임을 자동으로 가져와 중복 구매를 막는 기능은 준비 중입니다. 지금은 마이페이지에서 보유 게임을 직접 등록할 수 있습니다." />
     </div>
   );
 }

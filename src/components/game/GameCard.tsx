@@ -43,7 +43,12 @@ function CardShell({ g, children, badge }: { g: GameSummary; children: React.Rea
       <div className="pointer-events-none relative flex flex-1 flex-col gap-2 p-3.5">
         <div className="min-w-0">
           <h3 className="truncate font-semibold leading-tight group-hover:text-primary">{g.title}</h3>
-          <p className="truncate text-xs text-subtle">{g.publisher}</p>
+          <p className="truncate text-xs text-subtle">
+            {g.publisher}
+            {g.rating !== null && (
+              <span className={g.rating >= 80 ? 'text-success' : g.rating >= 70 ? 'text-fg' : 'text-warning'}> · 👍 {g.rating}%</span>
+            )}
+          </p>
         </div>
         {children}
       </div>

@@ -37,6 +37,8 @@ Vercel → Project → Settings → Environment Variables (Production):
 | `CRON_SECRET` | `openssl rand -hex 32` 결과 |
 | `ADMIN_PASSWORD` | 12자 이상 비밀번호 |
 | `ADMIN_SESSION_SECRET` | `openssl rand -hex 32` 결과 |
+| `STEAM_SESSION_SECRET` (선택) | `openssl rand -hex 32` 결과 — Steam 로그인 쿠키 서명용. 없으면 `ADMIN_SESSION_SECRET` 사용 |
+| `STEAM_API_KEY` (선택) | 보유 게임 불러오기용. https://steamcommunity.com/dev/apikey 에서 발급 |
 
 저장 후 **Redeploy**. `vercel.json` 의 크론(매일 03:00 KST)이 자동 등록됩니다.
 
@@ -56,7 +58,7 @@ Vercel → Project → Settings → Environment Variables (Production):
 | prices | Steam 한국 현재가 (25개씩 묶음) | 매 실행 | 게임 46개 기준 2회 |
 | metadata | 소개·출시일·장르·한국어·에디션 목록 | 게임별 7일 | 실행당 최대 12회 |
 | editions | 에디션·번들 가격과 구성 | 20시간 | 실행당 최대 30회 |
-| reviews | 이용자 평가 요약 | 20시간 | 실행당 최대 20회 |
+| reviews | 평가 비율·등급 + 할인 종료 시각 (Steam 공식 Web API `IStoreBrowseService/GetItems`) | 매 실행 (prices 다음) | 게임 50개당 1회 |
 | players | 동시 접속자 | 20시간 | 게임 수만큼 |
 | fx | 환율 (해외 판매처 연결 시 사용) | 20시간 | 1회 |
 | predictions | 예측 저장 (이력 충분한 게임만, 모델 A~D) | 20시간 | 없음 |
@@ -79,7 +81,8 @@ Vercel → Project → Settings → Environment Variables (Production):
 - 관리자 현황: 작업별 성공률, 오류 목록, 429(호출 제한) 횟수, 누락 데이터.
 - 사이트 상단 배너가 '가격 갱신 지연'(빨간색)으로 바뀌면 GitHub Actions 실행 기록과 관리자 오류 목록을 확인합니다.
 - Steam 이 일시 장애면 각 호출을 최대 2회 재시도(429 는 10초 이상 대기)하고 실패는 로그에 남깁니다. 다음 실행에서 자동으로 다시 시도합니다.
-- 알려진 문제: 일부 서버 지역에서 Steam 리뷰 API(`appreviews`)가 스토어 첫 화면으로 리다이렉트됩니다. 이 경우 평가 비율은 '미확보'로, 추천 수로 대체 표시됩니다.
+- 평가 비율은 Steam 공식 Web API 의 평가 요약을 사용합니다 (이전의 `appreviews` 리다이렉트 문제 해결).
+- 할인 종료 시각은 수집한 가격과 **같은 구매 옵션**의 종료 시각만 사용합니다. 일치하는 옵션이 없으면 '판매처 미제공'으로 두고 추정하지 않습니다.
 
 ## 8. 백업
 

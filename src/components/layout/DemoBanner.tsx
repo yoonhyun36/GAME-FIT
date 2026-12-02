@@ -19,7 +19,7 @@ export function DemoBanner({ mode, message, collectedAt, stale }: { mode: 'demo'
             Steam 한국 스토어 가격 · 마지막 수집 {collectedAt ? ago(collectedAt) : '기록 없음'}
             {stale && ' — 표시된 가격이 최신이 아닐 수 있습니다'}
           </span>
-          <span className="hidden text-muted md:inline">· 다른 판매처는 이용 허가 전이라 &lsquo;데이터 미확보&rsquo;</span>
+          <span className="hidden text-muted md:inline">· Steam 전용 가격 비교·예측 서비스</span>
           <Link href="/about" className="ml-auto font-medium underline-offset-2 hover:underline">
             데이터 출처
           </Link>

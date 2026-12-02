@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { ExternalLink, ShieldCheck, ShieldQuestion } from 'lucide-react';
 import { useDataMode } from '@/components/providers/ModeProvider';
-import { formatKDateTime } from '@/lib/dateTime';
+import { formatKDateTime, formatSaleEnd, remainingText } from '@/lib/dateTime';
 import type { KoreanSupport, StoreId, StorePrice } from '@/lib/types';
 import { STORES, storeUrl } from '@/lib/stores';
 import { krw } from '@/lib/format';
@@ -83,10 +83,10 @@ export function StoreComparison({
                     </div>
                   </div>
                 </td>
-                <td className="num text-right text-muted">{krw(p.basePrice)}</td>
-                <td className="num text-right">
+                <td className="num whitespace-nowrap text-right text-muted">{krw(p.basePrice)}</td>
+                <td className="num whitespace-nowrap text-right">
                   <div className="flex items-center justify-end gap-1.5">
-                    <DiscountBadge pct={p.discount} />
+                    <DiscountBadge pct={p.discount} className="shrink-0" />
                     <b className={cn(p.discount > 0 && 'text-success')}>{krw(p.price)}</b>
                   </div>
                   {p.priceType === 'converted' ? (
@@ -100,7 +100,12 @@ export function StoreComparison({
                 </td>
                 <td className="num text-right text-muted">{krw(p.storeAtl)}</td>
                 <td className="num whitespace-nowrap text-xs">
-                  {p.saleEndsAt ? formatKDate(p.saleEndsAt, { year: false }) : p.saleEndUnknown ? <span className="text-subtle">판매처 미제공</span> : <span className="text-subtle">-</span>}
+                  {p.saleEndsAtIso ? (
+                    <>
+                      {formatSaleEnd(p.saleEndsAtIso)}
+                      <span suppressHydrationWarning className="block text-[10px] text-subtle">{remainingText(p.saleEndsAtIso)}</span>
+                    </>
+                  ) : p.saleEndsAt ? formatKDate(p.saleEndsAt, { year: false }) : p.saleEndUnknown ? <span className="text-subtle">판매처 미제공</span> : <span className="text-subtle">-</span>}
                 </td>
                 <td className="text-xs">{p.drm}</td>
                 <td className="text-xs">{p.regionLock}</td>
@@ -126,6 +131,7 @@ export function StoreComparison({
 
   return (
     <div className="space-y-4">
+      {prices.length > 1 && (
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Segmented<Sort>
           size="sm"
@@ -140,10 +146,13 @@ export function StoreComparison({
         />
         <Checkbox checked={showResellers} onChange={setShowResellers} label="공인 키 판매처 포함" />
       </div>
+      )}
       <div>
-        <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold">
-          <ShieldCheck size={15} className="text-success" /> 공식 플랫폼 · 퍼블리셔 스토어
-        </p>
+        {!live && (
+          <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold">
+            <ShieldCheck size={15} className="text-success" /> 공식 플랫폼 · 퍼블리셔 스토어
+          </p>
+        )}
         {table(official, '공식 플랫폼 판매 가격')}
       </div>
       {official.length === 0 && (

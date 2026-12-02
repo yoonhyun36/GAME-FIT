@@ -75,7 +75,7 @@ export async function getStatus() {
     worldError: getWorldError(),
     message:
       w.mode === 'live'
-        ? `실데이터 모드: Steam 한국 스토어 가격을 자동 수집합니다. 다른 판매처는 이용 허가 전이라 '데이터 미확보'로 표시됩니다.`
+        ? `실데이터 모드: Steam 한국 스토어 가격·할인 종료 시각·평가를 자동 수집하는 Steam 전용 서비스입니다.`
         : cfg.misconfigured
           ? '실데이터 모드가 요청됐지만 DATABASE_URL 이 없어 데모 데이터로 동작합니다. 모든 가격·이력·예측은 가상 데이터입니다.'
           : '데모 모드: 모든 가격·할인 이력·이용자 통계·예측 결과는 가상 데이터입니다.',
@@ -232,6 +232,10 @@ function buildSummary(w: World, v: GameView): GameSummary {
     currentDiscount: v.currentPct,
     currentStore: g.stores[v.currentStoreIdx],
     saleEndsAt: recInput.saleEndsAt,
+    saleEndsAtIso:
+      w.mode === 'live' && v.currentPct > 0
+        ? (ex?.stores.find((r) => r.store === g.stores[v.currentStoreIdx] && r.productType === 'base')?.discountEndsAt ?? undefined)
+        : undefined,
     atlPrice: v.atlPrice,
     atlDate: fromDay(v.atlDay),
     isAtl: v.currentPrice <= v.atlPrice,
@@ -323,6 +327,9 @@ function demoStorePrices(v: GameView): StorePrice[] {
   });
 }
 
+/** ISO 시각 → 한국 날짜 YYYY-MM-DD */
+const kstDate = (iso: string) => new Date(Date.parse(iso) + 9 * 3600000).toISOString().slice(0, 10);
+
 function liveStorePrices(w: World, id: string, v: GameView | undefined): StorePrice[] {
   const ex = w.live!.perGame.get(id);
   if (!ex) return [];
@@ -334,28 +341,11 @@ function liveStorePrices(w: World, id: string, v: GameView | undefined): StorePr
       if (v && arr) for (let i = 0; i <= v.cutoff - v.trackStart; i++) atl = Math.min(atl, roundPrice((r.base ?? r.final!) * (1 - arr[i] / 100)));
       return {
         store: r.store, edition: 'standard', editionLabel: `일반판 · ${r.productName}`, basePrice: r.base ?? r.final!, price: r.final!, discount: r.discount ?? 0,
-        saleEndsAt: r.discountEndsAt ? r.discountEndsAt.slice(0, 10) : undefined, saleEndUnknown: !r.discountEndsAt && (r.discount ?? 0) > 0,
+        saleEndsAt: r.discountEndsAt ? kstDate(r.discountEndsAt) : undefined, saleEndsAtIso: r.discountEndsAt ?? undefined,
+        saleEndUnknown: !r.discountEndsAt && (r.discount ?? 0) > 0,
         storeAtl: atl, drm: DRM[r.store], regionLock: r.priceType === 'local' ? '한국 스토어 실제 판매가' : `해외 가격 ${r.originalCurrency ?? ''} 단순 환산`,
         isKeyReseller: STORES[r.store].type === 'authorized_reseller', priceType: r.priceType, fetchedAt: r.fetchedAt, url: r.url ?? undefined,
       };
-    });
-}
-
-const PERMISSION_LABEL: Record<string, string> = {
-  needs_permission: '이용 허가·제휴 필요',
-  prohibited: '자동 수집 금지 조건',
-  unverified: '이용 조건 미확인',
-  allowed: '허용 (아직 연결 안 됨)',
-  allowed_with_conditions: '조건부 허용 (아직 연결 안 됨)',
-};
-
-function unavailableStores(w: World, have: StoreId[]): GameDetail['unavailableStores'] {
-  if (w.mode !== 'live') return [];
-  return w.live!.storesMeta
-    .filter((s) => !have.includes(s.id))
-    .map((s) => {
-      const src = w.live!.sources.find((x) => x.id === s.dataSource);
-      return { store: s.id, reason: src ? `${PERMISSION_LABEL[src.permission] ?? src.permission}${src.enabled ? '' : ' · 미수집'}` : '데이터 출처 없음' };
     });
 }
 
@@ -526,7 +516,8 @@ export async function getGameDetail(id: string): Promise<GameDetail | null> {
       ),
       dlcs: g.dlcs.map((d) => ({ name: d.name, releaseDate: d.date })),
       stats: live ? { estimatedOwners: null, peakPlayers: ex?.currentPlayers ?? null, contentVolume: null } : { estimatedOwners: v?.owners ?? null, peakPlayers: g.peak, contentVolume: g.volume },
-      unavailableStores: unavailableStores(w, storePrices.map((s) => s.store)),
+      // Steam 전용 서비스: 데이터가 없는 다른 판매처는 목록에 올리지 않는다
+      unavailableStores: [],
       live: live
         ? {
             reviewDesc: ex?.reviewDesc ?? null, recommendations: ex?.recommendations ?? null, metacritic: ex?.metacritic ?? null, categories: ex?.categories ?? [],

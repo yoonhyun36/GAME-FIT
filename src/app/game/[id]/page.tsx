@@ -26,6 +26,7 @@ import { WaitAnalysis } from '@/components/detail/WaitAnalysis';
 import { FactorList, WeightBar } from '@/components/detail/FactorList';
 import { SimilarAnalysisView } from '@/components/detail/SimilarAnalysis';
 import { StoreComparison } from '@/components/detail/StoreComparison';
+import { SaleCountdown } from '@/components/detail/SaleCountdown';
 import { KOREAN_LABEL } from '@/lib/labels';
 import { PurchaseTools } from '@/components/detail/PurchaseTools';
 import { AlertButton, VoteWidget } from '@/components/detail/GameActions';
@@ -45,7 +46,7 @@ const SECTIONS = [
   ['forecast', 'AI 가격 예측'],
   ['factors', '예측 근거'],
   ['similar', '유사 게임 분석'],
-  ['stores', '판매처 비교'],
+  ['stores', '가격·에디션'],
   ['tools', '구매 분석'],
   ['community', '커뮤니티'],
 ] as const;
@@ -169,6 +170,10 @@ export default async function GameDetailPage({ params }: Props) {
             </div>
           </div>
         )}
+        {priced && g.currentDiscount > 0 && g.saleEndsAtIso && <SaleCountdown iso={g.saleEndsAtIso} discount={g.currentDiscount} className="mt-3" />}
+        {priced && live && g.currentDiscount > 0 && !g.saleEndsAtIso && (
+          <p className="mt-3 text-xs text-muted">할인 종료 시각: Steam이 아직 알려주지 않았습니다 (다음 수집 때 다시 확인).</p>
+        )}
         {p && <DataNotice status={p.dataSufficiency.status} message={p.dataSufficiency.message} className="mt-3" />}
         {live && d.live && d.live.baseChanges.length > 0 && (
           <p className="mt-3 text-xs text-muted">
@@ -274,7 +279,7 @@ export default async function GameDetailPage({ params }: Props) {
       <Card className="p-5">
         <SectionHeader
           id="stores"
-          title={<>판매처별 가격 비교 <DataTag kind="demo" /></>}
+          title={<>{live ? 'Steam 가격·에디션' : '판매처별 가격 비교'} <DataTag kind="demo" /></>}
           description={
             priced
               ? `최근 30일 최저가 ${g.historyDays >= 30 ? krw(g.min30) : `수집 ${g.historyDays}일 (확인 불가)`} · 최근 90일 최저가 ${g.historyDays >= 90 ? krw(g.min90) : '확인 불가 (이력 부족)'} · ${atlLabel(g.dataMode)} ${krw(g.atlPrice)}`

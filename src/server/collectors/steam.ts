@@ -5,7 +5,7 @@ import { fetchJson, type CallStats } from './http';
  * - appdetails?filters=price_overview : 여러 앱의 현재가를 한 번에 조회 (KRW, 실제 한국 판매가)
  * - appdetails (l=koreana)            : 메타데이터, 한국어 지원, 에디션(패키지) 목록
  * - packagedetails                    : 에디션·번들 가격과 포함 앱 (1건씩)
- * - appreviews                        : 이용자 평가 요약 (일부 지역/IP에서 리다이렉트될 수 있음)
+ * - IStoreBrowseService/GetItems      : 평가 요약(긍정 비율) + 할인 종료 시각 (공식 Web API)
  * - ISteamUserStats/GetNumberOfCurrentPlayers : 현재 동시 접속자
  * Valve가 스토어 엔드포인트의 공식 문서를 제공하지 않으므로 보수적인 간격으로 호출한다.
  */
@@ -149,16 +149,6 @@ export async function steamPackage(packageId: string, stats: CallStats): Promise
   };
 }
 
-export async function steamReviews(appid: string, stats: CallStats) {
-  const j = await fetchJson<{ success: number; query_summary?: { total_reviews: number; total_positive: number; review_score_desc: string } }>(
-    `${STORE}/appreviews/${appid}?json=1&language=all&purchase_type=all&num_per_page=0&filter=summary`,
-    { source: 'steam_store', minIntervalMs: MIN_INTERVAL, stats, maxRetries: 1 },
-  );
-  const q = j.query_summary;
-  if (!j.success || !q) return null;
-  return { total: q.total_reviews, positive: q.total_positive, desc: q.review_score_desc };
-}
-
 export async function steamCurrentPlayers(appid: string, stats: CallStats): Promise<number | null> {
   const j = await fetchJson<{ response?: { player_count?: number; result?: number } }>(
     `https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid=${appid}`,
@@ -177,4 +167,111 @@ export function multiplayerFrom(ids: number[]) {
     crossplay: has(27),
     singlePlayer: has(2),
   };
+}
+
+/* ------------------------------------------------------------------
+ * IStoreBrowseService/GetItems (Steam 공식 Web API, 키 불필요)
+ * 한 번에 여러 앱의 평가 요약(긍정 비율·등급)과 구매 옵션별 할인 종료 시각을 준다.
+ * ------------------------------------------------------------------ */
+export interface SteamPurchaseOption {
+  packageId: string | null;
+  bundleId: string | null;
+  name: string;
+  final: number | null; // 원
+  original: number | null;
+  discount: number;
+  /** 진행 중인 할인의 종료 시각 (ISO). Steam이 알려주지 않으면 null */
+  discountEndsAt: string | null;
+}
+
+export interface SteamStoreItem {
+  appid: string;
+  name: string | null;
+  visible: boolean;
+  isFree: boolean;
+  reviews: { total: number; percentPositive: number; label: string } | null;
+  best: SteamPurchaseOption | null;
+  options: SteamPurchaseOption[];
+  capsule: string | null;
+}
+
+interface RawOption {
+  packageid?: number;
+  bundleid?: number;
+  purchase_option_name?: string;
+  final_price_in_cents?: string;
+  original_price_in_cents?: string;
+  discount_pct?: number;
+  active_discounts?: { discount_end_date?: number }[];
+}
+
+function toOption(o: RawOption): SteamPurchaseOption {
+  const ends = (o.active_discounts ?? []).map((d) => d.discount_end_date ?? 0).filter((x) => x > 0);
+  const final = o.final_price_in_cents !== undefined ? Math.round(Number(o.final_price_in_cents) / 100) : null;
+  return {
+    packageId: o.packageid ? String(o.packageid) : null,
+    bundleId: o.bundleid ? String(o.bundleid) : null,
+    name: String(o.purchase_option_name ?? ''),
+    final,
+    original: o.original_price_in_cents !== undefined ? Math.round(Number(o.original_price_in_cents) / 100) : final,
+    discount: o.discount_pct ?? 0,
+    discountEndsAt: ends.length ? new Date(Math.min(...ends) * 1000).toISOString() : null,
+  };
+}
+
+export function parseStoreItem(it: Record<string, any>): SteamStoreItem | null { // eslint-disable-line @typescript-eslint/no-explicit-any
+  if (!it || it.success !== 1 || !it.appid) return null;
+  const sf = it.reviews?.summary_filtered as { review_count?: number; percent_positive?: number; review_score_label?: string } | undefined;
+  const asset = it.assets as { asset_url_format?: string; header?: string; small_capsule?: string } | undefined;
+  const capsule = asset?.asset_url_format && (asset.header || asset.small_capsule)
+    ? `https://shared.akamai.steamstatic.com/store_item_assets/${asset.asset_url_format.replace('${FILENAME}', asset.header ?? asset.small_capsule!)}`
+    : null;
+  return {
+    appid: String(it.appid),
+    name: it.name ? String(it.name) : null,
+    visible: it.visible !== false,
+    isFree: !!it.is_free,
+    reviews: sf && sf.review_count ? { total: sf.review_count, percentPositive: sf.percent_positive ?? 0, label: sf.review_score_label ?? '' } : null,
+    best: it.best_purchase_option ? toOption(it.best_purchase_option) : null,
+    options: ((it.purchase_options ?? []) as RawOption[]).map(toOption),
+    capsule,
+  };
+}
+
+export async function steamStoreItems(
+  appids: string[],
+  stats: CallStats,
+  opts: { basicInfo?: boolean } = {},
+): Promise<Map<string, SteamStoreItem>> {
+  const out = new Map<string, SteamStoreItem>();
+  for (let i = 0; i < appids.length; i += 50) {
+    const chunk = appids.slice(i, i + 50);
+    const input = {
+      ids: chunk.map((a) => ({ appid: Number(a) })),
+      context: { language: 'koreana', country_code: 'KR' },
+      data_request: { include_reviews: true, include_all_purchase_options: true, include_assets: !!opts.basicInfo },
+    };
+    const j = await fetchJson<{ response?: { store_items?: Record<string, unknown>[] } }>(
+      `https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=${encodeURIComponent(JSON.stringify(input))}`,
+      { source: 'steam_webapi', minIntervalMs: 1000, stats },
+    );
+    for (const raw of j.response?.store_items ?? []) {
+      const it = parseStoreItem(raw);
+      if (it) out.set(it.appid, it);
+    }
+  }
+  return out;
+}
+
+/**
+ * 수집한 가격(Steam 표시가)과 같은 구매 옵션을 찾아 그 할인의 종료 시각을 돌려준다.
+ * 기본 상품: 가격·할인율이 일치하는 옵션 / 에디션(sub:패키지ID): 같은 패키지
+ */
+export function matchDiscountEnd(item: SteamStoreItem, target: { packageId?: string; final: number | null; discount: number | null }): string | null {
+  if (!target.discount || target.final === null) return null;
+  const all = [...(item.best ? [item.best] : []), ...item.options];
+  const hit = target.packageId
+    ? all.find((o) => o.packageId === target.packageId)
+    : all.find((o) => o.final === target.final && o.discount === target.discount);
+  return hit && hit.discount > 0 ? hit.discountEndsAt : null;
 }

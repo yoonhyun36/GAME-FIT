@@ -70,6 +70,7 @@ export interface StorePrice {
   priceType?: 'local' | 'converted';
   fetchedAt?: string;
   saleEndUnknown?: boolean;
+  saleEndsAtIso?: string;
   url?: string;
   contents?: string[];
 }
@@ -224,6 +225,8 @@ export interface GameSummary extends GameMetaPublic {
   currentDiscount: number;
   currentStore: StoreId;
   saleEndsAt?: string;
+  /** 할인 종료 시각 (판매처가 알려준 정확한 시각, ISO) */
+  saleEndsAtIso?: string;
   atlPrice: number;
   atlDate: string;
   isAtl: boolean;

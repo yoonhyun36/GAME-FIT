@@ -1,7 +1,8 @@
 'use client';
 
 import { createContext, useContext } from 'react';
-import type { DataMode } from '@/lib/types';
+import type { DataMode, StoreId } from '@/lib/types';
+import { STORE_ORDER } from '@/lib/stores';
 
 export interface ModeInfo {
   mode: DataMode;
@@ -19,3 +20,10 @@ export function ModeProvider({ value, children }: { value: ModeInfo; children: R
 export function useDataMode() {
   return useContext(Ctx);
 }
+
+/** 화면에 노출할 판매처 목록 — 실데이터 모드는 Steam 전용 */
+export function useStoreOrder() {
+  const { mode } = useContext(Ctx);
+  return mode === 'live' ? STEAM_ONLY : STORE_ORDER;
+}
+const STEAM_ONLY: StoreId[] = ['steam'];

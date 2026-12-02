@@ -51,6 +51,9 @@ DATA_MODE=live DATABASE_URL=postgresql://... npm run dev
 | `DATABASE_URL` | live 시 | Supabase Transaction pooler 연결 문자열 |
 | `CRON_SECRET` | live 시 | 수집 엔드포인트 인증 (16자 이상) |
 | `ADMIN_PASSWORD`, `ADMIN_SESSION_SECRET` | 관리자 사용 시 | 12자 이상 / 32자 이상 |
+| `STEAM_SESSION_SECRET` | 선택 | Steam 로그인 쿠키 서명 키 (없으면 `ADMIN_SESSION_SECRET` 사용) |
+| `STEAM_API_KEY` | 선택 | '보유 게임 불러오기'·Steam 닉네임 표시용 (찜 목록 연동은 키 불필요) |
+| `SITE_URL` | 선택 | Steam 로그인 후 돌아올 사이트 주소 (없으면 요청 주소) |
 | `ITAD_API_KEY`, `GGDEALS_API_KEY`, 제휴 피드 URL | 허가 후 | 현재 미사용 (연결 모듈만 구현) |
 
 ## 3. 주요 기능 (메뉴별)
@@ -131,6 +134,9 @@ Steam 한국 스토어 ──(3시간: GitHub Actions / 매일: Vercel Cron)─�
 | GET | `/api/backtest` | 백테스트 보고서 |
 | GET | `/api/health` | 상태 점검 (가격 갱신 지연·DB 장애 시 503) |
 | GET | `/api/cron/collect` | 가격 수집 실행 (`Authorization: Bearer CRON_SECRET`) |
+| GET | `/api/steam/login` · `/api/steam/callback` | Steam 공식 로그인(OpenID) — SteamID 만 서명 쿠키에 보관 |
+| GET | `/api/steam/me` · `/api/steam/wishlist` · `/api/steam/library` | 연결 상태 · 찜 목록(실시간 가격·할인 종료·평가) · 보유 게임(키 필요) |
+| POST | `/api/steam/logout` | 연결 해제 |
 | POST | `/api/optimize` | `{games:[{id,priority}], budget, horizon, conservative}` → 구매 계획 |
 
 ## 7. 테스트
@@ -176,4 +182,5 @@ Next.js 15 (App Router, API Routes) · React 19 · TypeScript · Tailwind CSS 3 
 | 예측 스냅샷 저장(수정 불가)·결과 기록·실데이터 백테스트·검증 페이지 실/가상 분리 | 완료 (실제 수치는 이력이 쌓인 뒤 표시) |
 | 관리자 페이지 (인증, 현황, 게임·출처·판매처·행사 관리, 수동 실행, 비용) | 완료 |
 | Steam 외 판매처, 과거 가격 이력, 플레이 시간, 구독·무료 배포 데이터 | 이용 허가·계약 필요 → 연결 구조만 |
-| 커뮤니티 서버 저장·회원 계정, 이메일·푸시 알림, Steam 계정 연동 | 준비 중 |
+| Steam 전용 운영: 할인 종료 시각·평가 비율(Steam 공식 Web API), Steam 로그인·찜 목록 불러오기, 보유 게임 불러오기(키 필요) | 완료 (찜 목록·평가·종료 시각은 실제 Steam 으로 검증, Steam 로그인 최종 확인은 배포 사이트에서) |
+| 커뮤니티 서버 저장·회원 계정, 이메일·푸시 알림 | 준비 중 |
